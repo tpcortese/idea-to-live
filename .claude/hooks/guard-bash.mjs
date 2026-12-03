@@ -332,10 +332,6 @@ function pipedText(command) {
   const fed = unwrap(from.words);
   const n = nameOf(fed[0]);
   let args = fed.slice(1);
-  // cat with no file, and tee, pass their own input on: read what feeds them.
-  if ((n === "cat" && !from.stdin && args.every((a) => a.text.startsWith("-"))) || n === "tee") {
-    return from.pipedFrom ? pipedText(from) : { texts: [], seen: false };
-  }
   if (n === "cat") {
     const seen = Boolean(from.stdin) && args.every((a) => a.text.startsWith("-"));
     return { texts: [args.map((a) => a.text).join(" ") + "\n" + from.stdin], seen };
@@ -493,8 +489,12 @@ function judge(command) {
     if (nameOf(inner[0]) === "rm" && recursive(inner.slice(1))) {
       const named = targetsOf(inner.slice(1));
       // Safe only when every target is a named place with the piped name inside it.
-      // Items written on this line are read too: `echo ../.. | xargs -i rm -rf .next/{}` climbs out.
-      const climbs = pipedText(command).texts.some((t) => t.includes(".."));
+      // Items written anywhere on this pipe are read too, through cat or tee:
+      // `echo ../.. | xargs -i rm -rf .next/{}` climbs out. Over-reading only refuses more.
+      let climbs = false;
+      for (let src = command; src; src = src.pipedFrom) {
+        if (src.stdin.includes("..") || (src !== command && src.words.some((x) => x.text.includes("..")))) climbs = true;
+      }
       const anchored = !climbs && placeholder && named.length && named.every((t) => t.includes(placeholder) && !wipes(t.split(placeholder).join("x")) && !wipes(t.split(placeholder)[0] || "."));
       if (!anchored) deny(UNKNOWN_TARGETS);
     } else if (inner.length) judge({ words: inner, stdin: "" });

@@ -716,6 +716,22 @@ for (const cmd of [
 ]) {
   test(`guard-bash: refuses ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "deny"));
 }
-for (const cmd of ["echo 'ls -la' | cat | bash", "bash -login -c 'ls -la'", "ls .next/cache | cat | xargs -I{} rm -rf .next/cache/{}"]) {
+for (const cmd of ["bash -login -c 'ls -la'", "ls .next/cache | cat | xargs -I{} rm -rf .next/cache/{}"]) {
   test(`guard-bash: allows ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "allow"));
 }
+
+// cat or tee with input of their own are not a pass-through: a shell after them
+// is fed text this guard cannot read.
+for (const cmd of [
+  "echo ls | tee <<<'rm -rf ~' | bash",
+  "echo ls | tee <<'X' | bash\nrm -rf ~\nX",
+  "echo ls | cat < evil.sh | bash",
+  "echo ls | cat <&3 | bash",
+  "echo 'ls -la' | cat | bash",
+  "xargs -i rm -rf .next/{} <<< ../..",
+]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "deny"));
+}
+test("guard-bash: preview-first holds when tee is fed the ship command", () => {
+  assert.notEqual(bash("echo ls | tee <<<'npm run ship' | bash", { "docs/status.md": "Shipping mode: preview first\n" }), "allow");
+});
