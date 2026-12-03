@@ -705,8 +705,8 @@ for (const cmd of [`echo "-e" 'rm -rf ~' | bash`, "printf -- 'rm -rf ~' | bash"]
   test(`guard-bash: refuses ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "deny"));
 }
 
-// Bugbot on PR #8: bash's single-dash long options must not hide -c, and
-// cat or tee in the middle of a pipe pass the text on.
+// Bugbot on PR #8: bash's single-dash long options must not hide -c, and an
+// xargs item that climbs out is seen at any stage of the pipe.
 for (const cmd of [
   "bash -posix -c 'rm -rf /'",
   "bash -login -c 'git push origin main'",
