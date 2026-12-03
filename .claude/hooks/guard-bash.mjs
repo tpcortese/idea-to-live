@@ -9,8 +9,12 @@
 // (without its folder) and its arguments, after wrappers such as sudo, env,
 // time and timeout are taken off. Text handed to `bash -c`, `eval`, `$( )`,
 // backticks, a heredoc feeding a shell, or echo/printf/cat piped into a shell
-// is read as a command line of its own. A shell fed text it cannot read (a
-// file, another program's output, printf formats) is refused.
+// is read as a command line of its own. A shell that reads a pipe straight
+// from cat of a file, another program, a group, or printf formats and escapes
+// is refused, since that text cannot be read here. Text that reaches a shell
+// by other routes is not followed: `$( )` inside the text given to -c or eval,
+// <( ) and >( ), source, a shell later inside a group after the pipe, or
+// xargs running a shell.
 //
 // What this promises: the plain form of each dangerous command is stopped,
 // written bare, with a path, behind a wrapper, inside `bash -c`, in a subshell,
