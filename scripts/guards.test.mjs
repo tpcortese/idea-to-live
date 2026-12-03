@@ -704,3 +704,18 @@ test("guard-bash: preview-first holds behind bash -oe pipefail -c", () => {
 for (const cmd of [`echo "-e" 'rm -rf ~' | bash`, "printf -- 'rm -rf ~' | bash"]) {
   test(`guard-bash: refuses ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "deny"));
 }
+
+// Bugbot on PR #8: bash's single-dash long options must not hide -c, and
+// cat or tee in the middle of a pipe pass the text on.
+for (const cmd of [
+  "bash -posix -c 'rm -rf /'",
+  "bash -login -c 'git push origin main'",
+  "echo ../.. | cat | xargs -i rm -rf .next/{}",
+  "echo ../.. | tee /tmp/x | xargs -I{} rm -rf .next/{}",
+  "echo 'rm -rf ~' | cat | cat | bash",
+]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "deny"));
+}
+for (const cmd of ["echo 'ls -la' | cat | bash", "bash -login -c 'ls -la'", "ls .next/cache | cat | xargs -I{} rm -rf .next/cache/{}"]) {
+  test(`guard-bash: allows ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "allow"));
+}

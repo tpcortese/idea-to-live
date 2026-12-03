@@ -332,6 +332,10 @@ function pipedText(command) {
   const fed = unwrap(from.words);
   const n = nameOf(fed[0]);
   let args = fed.slice(1);
+  // cat with no file, and tee, pass their own input on: read what feeds them.
+  if ((n === "cat" && !from.stdin && args.every((a) => a.text.startsWith("-"))) || n === "tee") {
+    return from.pipedFrom ? pipedText(from) : { texts: [], seen: false };
+  }
   if (n === "cat") {
     const seen = Boolean(from.stdin) && args.every((a) => a.text.startsWith("-"));
     return { texts: [args.map((a) => a.text).join(" ") + "\n" + from.stdin], seen };
@@ -372,6 +376,10 @@ function judge(command) {
   if (SHELLS.has(name)) {
     const sh = shellArgs(args);
     if (sh.c && args[sh.end]) split(args[sh.end].text).forEach(judge);
+    // And, whatever the option parse says, the word after anything shaped like
+    // -c is judged as a command line: bash accepts spellings such as -posix
+    // and -login that a parser can misread. Reading too much is safe.
+    args.forEach((a, k) => { if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(a.text) && args[k + 1]) split(args[k + 1].text).forEach(judge); });
     if (sh.fromStdin) {
       if (command.stdin) split(command.stdin).forEach(judge);
       if (command.pipedFrom) {
