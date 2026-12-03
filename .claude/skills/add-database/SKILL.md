@@ -13,7 +13,7 @@ When it does, it is **its own slice**, never a quiet addition to a feature. Tell
 
 > This next piece has to remember things after you close the tab, so it needs a real database. I'd use Neon: it's Postgres, it plugs straight into Vercel, and the free tier covers a project like this. About five clicks from you, then I do the rest.
 
-Neon is the stack's default. Do not reopen the choice.
+Neon is the stack's database, and the place to look first for anything data-shaped the app needs later. Guide the owner to it firmly; if they ask for a different database, say what Neon already covers and why one fewer tool matters, then build what they decide (the stack rule in `CLAUDE.md`).
 
 ## Whose data, and who can reach it
 

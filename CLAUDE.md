@@ -15,6 +15,8 @@ How we work, in full: `docs/how-we-work.md`. It is short. Read it once per sessi
 | "Next slice." or a new ask | `slice` skill |
 | "This looks wrong" / a screenshot | Reproduce it first, then fix it as a small slice with a failing test |
 | "Let's do the design slice." | `design-system` skill |
+| "Can we pull in data on X?" | `data-sources` skill |
+| "Can we use / add [a tool]?" | The stack rule below: check what Vercel and Neon already offer first |
 | "Get this ready to share." | The share-ready pass in the `seo-geo` skill |
 | "I want to rethink the idea." | `vision` skill again, starting from what `docs/vision.md` says now |
 
@@ -36,9 +38,24 @@ npm run screens # screenshots of the built app at phone and laptop width, into .
 npm run ship    # check, push, merge to main, wait for LIVE. Give it a 10-minute timeout.
 ```
 
-## Stack (decided; do not reopen it with the owner)
+## Stack: start here, add slowly
 
-Next.js App Router with TypeScript and Tailwind, on Vercel, from GitHub. No database until a slice needs to remember something across visits; then Neon Postgres (skill `add-database`). No sign-in until a slice needs to know who someone is; then Neon Auth (skill `add-accounts`). Read the installed framework's docs in `node_modules/next/dist/docs/` before non-trivial framework code; your memory of the API may be out of date.
+Next.js App Router with TypeScript and Tailwind, on **Vercel**, from **GitHub**. That is the whole stack on day one. Read the installed framework's docs in `node_modules/next/dist/docs/` before non-trivial framework code; your memory of the API may be out of date.
+
+This is the stack to guide the owner toward, firmly. It is a starting point and not a cage: as they gain confidence they may want to add to it, and that is their call. Your job is to keep the total number of tools small. **Every tool is another account, another bill, another key to protect and another thing that can break at 11pm.** Tool creep is how a small app becomes unmaintainable.
+
+**Before adding anything, check what the tools already here can do.** Vercel and Neon each do far more than hosting and a database, and both keep adding features. Read their current docs for the capability you need before you look elsewhere. Use the tool that covers the most; never add one that overlaps with one already in use.
+
+Add in this order, each only when a slice needs it, each as its own slice:
+
+1. **Neon**, when the app must remember something across visits: Postgres (skill `add-database`), and sign-in with Neon Auth when it must know who someone is (skill `add-accounts`). Check Neon first for storage, background work and anything else data-shaped.
+2. **Cloudflare**, optional, for what Vercel and Neon do not offer or do not do well for this app: for example DNS and protection for a custom domain, receiving email, or storage and work at the edge.
+3. **Resend**, when the app needs to send email. It is the simple choice; do not build email on anything else.
+4. **A public data source**, when a slice needs real numbers (skill `data-sources`).
+
+Anything beyond these needs a reason written down first. In the slice file: what is needed, which existing tool you checked for it and why that does not cover it, what the new tool costs, and what it would take to remove. The owner says yes before it is added, and it is recorded under *Outside services* in `docs/architecture.md` with where its key lives. The `security-reviewer` reads the slice.
+
+If the owner asks for a tool you would not choose, say what the existing stack already offers for the job, give your recommendation in a sentence, and then build what they decide.
 
 ## Rules that always hold
 
@@ -62,3 +79,4 @@ Add a line when you make the same mistake twice (skill `log-lesson`). This list 
 - Reaching for a server action for a form. Use a route under `app/api`, built with `withUser()`.
 - Running `npm run ship` with the default two-minute timeout, then treating the timeout as a failure.
 - Starting fresh in a new session without checking for unshipped work on another branch.
+- Reaching for a new service or package for something Vercel, Neon or the platform already does.

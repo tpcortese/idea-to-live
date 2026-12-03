@@ -44,6 +44,7 @@ A slice is the smallest piece the owner can open on the live site and react to. 
 
 - **Slice 1 has no database and no sign-in** unless the idea is meaningless without them. Its job is to put something real of the idea in the owner's hands fast.
 - **A database and accounts arrive as their own slices**, when a slice needs to remember something across visits or needs to know who someone is. Each gets a security review.
+- **So does every other tool.** The stack starts as Vercel and GitHub and grows slowly: Neon, then Cloudflare or Resend if a slice needs what they do, then a public data source. Before adding anything, Claude checks whether a tool already in use can do the job. The fewest tools that do the most is the goal; every tool is another account, bill and key to look after.
 - **The design system is slice 2 or 3**, once there is a working screen worth dressing. Until then the neutral starter tokens hold the line.
 - **When a slice grows, cut it.** What works ships; the rest goes to the parking lot. "The core is live and the rest is a better next slice" is a win.
 
