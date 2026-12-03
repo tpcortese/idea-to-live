@@ -23,6 +23,13 @@ if git fetch -q origin '+refs/heads/*:refs/remotes/origin/*' 2>/dev/null; then
   [ -n "${unshipped:-}" ] && echo "Before starting anything new: tell the owner about the unshipped work above and ask whether to continue it (git merge that branch into this one) or leave it."
 fi
 
+# The template repository itself: a session here maintains the kit, not an app.
+slug=$(git remote get-url origin 2>/dev/null | sed -E 's#(\.git)?/*$##; s#^.*[:/]([^/]+/[^/]+)$#\1#')
+if [ "$slug" = "${TEMPLATE_REPO:-tpcortese/idea-to-live}" ]; then
+  echo "THIS IS THE TEMPLATE ITSELF ($slug), not a project made from it. Work here changes the kit every new project starts from."
+  echo "docs/status.md, docs/lessons.md, docs/slices/ (except README.md), docs/vision.md and docs/architecture.md are a new user's project record: leave them as they are. Do not write a slice file, a Shipped row or a parking-lot entry for kit work; keep maintenance notes in the maintainer's backlog outside the repo. 'npm run ship' refuses changes to those files here."
+fi
+
 if [ ! -f docs/vision.md ]; then
   echo "This project has no vision on this branch yet. If no unshipped branch above holds one, load the 'vision' skill when the owner says 'let's begin'."
 else

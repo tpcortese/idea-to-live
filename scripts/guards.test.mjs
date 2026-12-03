@@ -749,3 +749,38 @@ for (const cmd of ["echo y | bash -login scripts/x.sh", "cat notes.txt | bash -n
 for (const cmd of ["echo 'rm -rf ~' | bash -login", "bash -noprofile <<'X'\nrm -rf ~\nX"]) {
   test(`guard-bash: refuses ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "deny"));
 }
+
+// ---- ship: the template keeps its starting docs (PHI-21) ----------------------
+
+function templateGate(files, { slugMatches = true, env = {} } = {}) {
+  const r = branchRepo();
+  for (const [name, body] of Object.entries(files)) r.write(name, body);
+  const slug = r.git("remote", "get-url", "origin").trim().replace(/(\.git)?\/*$/, "").replace(/^.*[:/]([^/]+\/[^/]+)$/, "$1");
+  const out = spawnSync("bash", [join(repo, "scripts", "template-docs.sh")], {
+    cwd: r.dir,
+    encoding: "utf8",
+    env: { ...process.env, TEMPLATE_REPO: slugMatches ? slug : "someone/else", TEMPLATE_DOCS_CHANGE: "", ...env },
+  });
+  r.done();
+  return out;
+}
+test("template docs: in the template, a change to the project record is refused", () => {
+  for (const f of ["docs/status.md", "docs/slices/02-guard.md", "docs/slices/01-notes.md", "docs/lessons.md", "docs/vision.md", "docs/architecture.md"]) {
+    const r = templateGate({ [f]: "changed\n" });
+    assert.equal(r.status, 1, f);
+    assert.match(r.stderr, /template itself/);
+    assert.match(r.stderr, new RegExp(f.replace(/[.]/g, "\\.")));
+  }
+});
+test("template docs: in the template, kit changes ship", () => {
+  for (const f of [".claude/hooks/guard-bash.mjs", "docs/how-we-work.md", "docs/slices/README.md", "README.md", "package.json"]) {
+    assert.equal(templateGate({ [f]: "changed\n" }).status, 0, f);
+  }
+});
+test("template docs: a project made from the template is never checked", () => {
+  assert.equal(templateGate({ "docs/status.md": "Now: slice 2\n", "docs/slices/02-x.md": "x\n" }, { slugMatches: false }).status, 0);
+});
+test("template docs: TEMPLATE_DOCS_CHANGE=1 lets an intended change to the starting text through, and nothing else does", () => {
+  assert.equal(templateGate({ "docs/status.md": "x\n" }, { env: { TEMPLATE_DOCS_CHANGE: "1" } }).status, 0);
+  assert.equal(templateGate({ "docs/status.md": "x\n" }, { env: { TEMPLATE_DOCS_CHANGE: "yes" } }).status, 1);
+});
