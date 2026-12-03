@@ -91,7 +91,7 @@ Nothing yet / what, for how long, and the slice that first needs it.
 Nobody yet / who, and the slice that first needs it.
 ## Whose data, and how sensitive
 ## Outside services
-Each one: what for, what it costs, where its key lives.
+Each one: what for, what it costs, where its key lives. Fewer is better: say which existing tool you checked before adding each (the stack rule in CLAUDE.md).
 ## What it costs to run
 At the owner's own use, and at ten times that.
 ## Decisions
@@ -102,7 +102,7 @@ Answer two questions on that page explicitly, because they shape the slice map: 
 
 ## 6. The slice map
 
-Sketch three to five slices in `docs/status.md` under *Next*, one line each, each one something the owner can open and react to.
+Sketch three to five slices in `docs/status.md` under *Next*, one line each, each one something the owner can open and react to. If free public data would make the idea richer (census figures, economic series, company filings, weather), say so and put it on the map as its own slice (skill `data-sources`); do not block slice 1 on it.
 
 **State slice 1; do not ask what it should be.** It is the smallest piece that puts something real of their idea on the live site today. Usually one screen with the core action working end to end on real or sample content. No database and no sign-in unless the idea is meaningless without them; no polish. Say what it leaves out and that those things are parked, not lost.
 

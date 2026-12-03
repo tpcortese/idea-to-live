@@ -19,7 +19,8 @@ The artifact you were pointed at, then `docs/vision.md`, `docs/architecture.md` 
 3. **Attack that strongest version from each position that applies:**
    - **The person it is for.** At the moment they would reach for this, does it do the one thing they need? What do they do today instead, and is this actually better?
    - **The buyer who could skip the build.** Does a product, a spreadsheet or a feature of a tool they already pay for do this well enough? If so, what does building it buy?
-   - **The owner in three months.** One busy person maintains this. What does it cost per month? What needs watching that nobody will watch? What breaks silently?
+   - **The owner in three months.** One busy person maintains this. What does it cost per month? What needs watching that nobody will watch? What breaks silently? Does it add a tool, a package or a service, and could one already in use do the job?
+   - **The number on the screen.** If it shows outside data: does the figure mean what the label says, as of when, with what uncertainty?
    - **Someone else's data.** If it holds anything about other people, or anything the owner's company or clients would call confidential: who could reach it who should not, and does it belong in a personal project at all?
    - **The size.** Is this truly one small slice? Is there a smaller one that tests the same assumption? What is the riskiest assumption, and does this slice test it or defer it?
    - **The engineer this project does not have.** The owner cannot judge a plan, so you do. Read *How it will be built* against the code it names: does each step exist as described, is the order buildable, does each check have a step that proves it, and is there a simpler way to the same result? Could a session with no conversation behind it build from this?

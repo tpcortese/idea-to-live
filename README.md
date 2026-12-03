@@ -71,6 +71,7 @@ From now on, everything merged into your repo goes live by itself.
 | Something looks wrong | "This looks wrong:" and paste a screenshot |
 | You have a big idea mid-slice | Say it. Claude parks it and keeps the slice small |
 | It looks generic | "Let's do the design slice." |
+| You want real numbers in it | "Can we pull in data on [incomes by county, a company's filings, ...]?" |
 | Before sending the link to people who matter | "Get this ready to share." |
 | Stepping away | Nothing. The session keeps working and keeps its notes in the repo |
 
@@ -85,13 +86,15 @@ This repo is a small working app plus a harness: the instructions, reviewers and
 | `CLAUDE.md` | The one page Claude reads at the start of every session |
 | `docs/how-we-work.md` | The workflow, in full. Short |
 | `docs/` | Your project's record: the vision, the architecture, every slice, what's next |
-| `.claude/skills/` | Playbooks Claude loads when a job calls for one: the opening conversation, writing a slice, shipping, the design system, UI standards, findability, adding a database, adding accounts |
+| `.claude/skills/` | Playbooks Claude loads when a job calls for one: the opening conversation, writing a slice, shipping, the design system, UI standards, findability, adding a database, adding accounts, plugging in public data |
 | `.claude/agents/` | The three reviewers: a contrarian, a verifier and a security reviewer. Each works in a fresh context, so it sees the work and not the author's reasoning |
 | `.claude/hooks/` | Hard stops and pauses: no secrets in files, no destructive commands, and your approval before a change that deletes data |
 | `REVIEW.md` | What the reviewers look for, and what counts as serious |
 | `npm run check` | One command that must pass before Claude may say "done" |
 
-The stack is deliberately boring: Next.js on Vercel, from GitHub. When your app needs to remember things, Claude adds a Neon Postgres database. When it needs to know who someone is, Claude adds sign-in with Neon Auth. Each arrives as its own slice, when a slice needs it and not before.
+The stack is deliberately small: Next.js on Vercel, from GitHub. When your app needs to remember things, Claude adds a Neon Postgres database. When it needs to know who someone is, Claude adds sign-in with Neon Auth. Each arrives as its own slice, when a slice needs it and not before.
+
+It will grow as you do, slowly. Cloudflare and Resend are the next tools I'd reach for, for what Vercel and Neon don't cover and for sending email. The rule Claude follows is the one I'd give any team: use what you already have for everything it offers before adding something new. Every tool is another account, another bill and another thing to look after. If you want to add one, say so; Claude will tell you what the current stack already does for that job, and then it's your call.
 
 ## If something is stuck
 

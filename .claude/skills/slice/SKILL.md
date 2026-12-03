@@ -20,6 +20,8 @@ The owner approves what gets built. They are not an engineer and cannot judge ho
    - Needs to remember something across visits or between people → this is the database slice. Load `add-database`. Tell the owner in a sentence why now.
    - Needs to know who someone is → this is the accounts slice. Load `add-accounts`.
    - First real look and feel, or the owner says it looks generic → this is the design slice. Load `design-system`.
+   - Needs real numbers from outside (population, prices, filings, weather) → load `data-sources`.
+   - Needs a service the project does not use yet → the stack rule in `CLAUDE.md`: check what the tools already here offer, and write the reason in the slice before adding one.
    - Each of these is its own slice. Never fold one silently into a feature.
 3. **Write the ask.** One sentence for what a person can do. A handful of checks that prove it, specific enough to run, including the unhappy paths that matter. What it leaves out, and add those to the parking lot in `docs/status.md`. Load `ui-standards` when the slice shows anything to a person, and `seo-geo` when it adds a page a stranger could land on; their requirements go in as checks, not as an afterthought.
 4. **Write the plan, in plan mode.** Enter plan mode, so you read before you edit. Read the code the slice touches, then write *How it will be built*: the files, the order, and which check proves each step. Write it so a session with no conversation behind it could build from it. There is no separate plan document.
