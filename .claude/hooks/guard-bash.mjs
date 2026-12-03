@@ -51,48 +51,60 @@ const NO_SQL = "Destructive database statements need the owner's yes in the conv
 
 // ---- splitting a command line the way a shell does ----------------------------
 
-// Returns the commands on the line. Each command is a list of words:
-//   { text, quoted, redirect }  text has its quotes and escapes resolved
-// plus `stdin`, the text of a heredoc or here-string fed to it, if any.
-// Text inside $( ) and backticks is split too and its commands are appended.
+// Returns the commands on the line. Each command is
+//   { words: [{ text, quoted, redirect }], stdin, pipedFrom }
+// where a word's text has its quotes and escapes resolved, stdin is the text of
+// a heredoc or here-string fed to the command, and pipedFrom is the command
+// whose output it reads. Text inside $( ) and backticks is read by this same
+// function, so quotes, heredocs and comments mean the same thing at any depth.
 function split(source) {
+  return lex(source, 0, false).commands;
+}
+
+function lex(source, from, untilParen) {
   const commands = [];
-  let words = [];
+  let current = { words: [], stdin: "", pipedFrom: null };
   let cur = null; // the word being built
   let redirectNext = false;
+  let hereStringNext = false;
   let pendingHeredocs = [];
-  let stdin = "";
+  let pipeNext = null;
 
   const startWord = () => (cur ??= { text: "", quoted: false, redirect: redirectNext });
   const endWord = () => {
-    if (cur) {
-      words.push(cur);
-      cur = null;
-      redirectNext = false;
-    }
-  };
-  const endCommand = () => {
-    endWord();
-    if (words.length) commands.push({ words, stdin });
-    words = [];
-    stdin = "";
+    if (!cur) return;
+    if (hereStringNext) current.stdin += cur.text + "\n";
+    else current.words.push(cur);
+    cur = null;
     redirectNext = false;
+    hereStringNext = false;
   };
-  // Finds the end of a $( ... ) or ( ... ) starting just after the opening bracket.
-  const closing = (from) => {
-    let depth = 1;
-    for (let j = from; j < source.length; j += 1) {
-      const c = source[j];
-      if (c === "\\") j += 1;
-      else if (c === "'") { j = source.indexOf("'", j + 1); if (j === -1) return source.length; }
-      else if (c === "(") depth += 1;
-      else if (c === ")") { depth -= 1; if (depth === 0) return j; }
+  const endCommand = (piped) => {
+    endWord();
+    const finished = current;
+    if (finished.words.length) {
+      finished.pipedFrom = pipeNext;
+      commands.push(finished);
     }
-    return source.length;
+    pipeNext = piped && finished.words.length ? finished : null;
+    current = { words: [], stdin: "", pipedFrom: null };
+    redirectNext = false;
+    hereStringNext = false;
   };
-  const nested = (text) => commands.push(...split(text));
+  const substitution = (start) => {
+    const inner = lex(source, start, true);
+    commands.push(...inner.commands);
+    return inner.end; // index of the closing bracket
+  };
+  const backticks = (start) => {
+    let e = start;
+    while (e < source.length && source[e] !== "`") e += source[e] === "\\" ? 2 : 1;
+    commands.push(...lex(source.slice(start, e), 0, false).commands);
+    return e;
+  };
 
-  for (let i = 0; i < source.length; i += 1) {
+  let i = from;
+  for (; i < source.length; i += 1) {
     const c = source[i];
     const next = source[i + 1];
 
@@ -111,35 +123,41 @@ function split(source) {
       let j = i + 1;
       for (; j < source.length && source[j] !== '"'; j += 1) {
         if (source[j] === "\\" && /["\\$`\n]/.test(source[j + 1] ?? "")) { j += 1; cur.text += source[j] === "\n" ? "" : source[j]; }
-        else if (source[j] === "$" && source[j + 1] === "(") { const e = closing(j + 2); nested(source.slice(j + 2, e)); cur.text += "$()"; j = e; }
-        else if (source[j] === "`") { const e = source.indexOf("`", j + 1); const s = e === -1 ? source.length : e; nested(source.slice(j + 1, s)); cur.text += "$()"; j = s; }
+        else if (source[j] === "$" && source[j + 1] === "(" && source[j + 2] !== "(") { const word = cur; cur = null; j = substitution(j + 2); cur = word; cur.text += "$()"; }
+        else if (source[j] === "`") { const word = cur; cur = null; j = backticks(j + 1); cur = word; cur.text += "$()"; }
         else cur.text += source[j];
       }
       i = j;
+    } else if (c === "$" && next === "(" && source[i + 2] === "(") {
+      // arithmetic: no commands inside
+      const e = source.indexOf("))", i + 3);
+      startWord().text += "$(())";
+      i = e === -1 ? source.length : e + 1;
     } else if (c === "$" && next === "(") {
-      const e = closing(i + 2);
-      nested(source.slice(i + 2, e));
-      startWord().text += "$()";
-      i = e;
+      const word = startWord();
+      cur = null;
+      i = substitution(i + 2);
+      cur = word;
+      cur.text += "$()";
     } else if (c === "`") {
-      const e = source.indexOf("`", i + 1);
-      const s = e === -1 ? source.length : e;
-      nested(source.slice(i + 1, s));
-      startWord().text += "$()";
-      i = s;
+      const word = startWord();
+      cur = null;
+      i = backticks(i + 1);
+      cur = word;
+      cur.text += "$()";
+    } else if (c === "#" && !cur && (i === 0 || /[\s;&|()]/.test(source[i - 1]))) {
+      // a comment runs to the end of the line
+      const eol = source.indexOf("\n", i);
+      i = (eol === -1 ? source.length : eol) - 1;
     } else if (c === "<" && next === "<" && source[i + 2] === "<") {
-      // here-string: the next word is fed to the command as input
       endWord();
+      hereStringNext = true; // the next word is the command's input
       i += 2;
-      const rest = split(source.slice(i + 1).split("\n")[0]);
-      stdin += (rest[0]?.words[0]?.text ?? "") + "\n";
-      const m = source.slice(i + 1).match(/^\s*("[^"]*"|'[^']*'|\S+)/);
-      i += m ? m[0].length : 0;
     } else if (c === "<" && next === "<") {
       endWord();
       const m = source.slice(i + 2).match(/^-?\s*(["']?)([\w.-]+)\1/);
       if (m) {
-        pendingHeredocs.push({ tag: m[2], strip: source[i + 2] === "-" });
+        pendingHeredocs.push({ tag: m[2], strip: source[i + 2] === "-", owner: current });
         i += 1 + m[0].length;
       } else i += 1;
     } else if (c === ">" || c === "<") {
@@ -150,29 +168,34 @@ function split(source) {
       if (source[i + 1] === "&") {
         i += 1;
         while (/[\d-]/.test(source[i + 1] ?? "")) i += 1; // 2>&1 names no file
+      } else if (source[i + 1] === "(") {
+        i = substitution(i + 2); // process substitution: <( ... ) and >( ... )
       } else redirectNext = true;
     } else if (c === "\n") {
-      endCommand();
-      // heredoc bodies start on the line after the command that opened them
+      endCommand(false);
+      // heredoc bodies start on the line after the one that opened them, and
+      // belong to the command that opened them
       for (const h of pendingHeredocs) {
         const lines = [];
         let j = i + 1;
-        for (;;) {
+        while (j <= source.length) {
           const eol = source.indexOf("\n", j);
           const line = source.slice(j, eol === -1 ? source.length : eol);
-          j = eol === -1 ? source.length : eol + 1;
-          if ((h.strip ? line.replace(/^\t+/, "") : line) === h.tag || eol === -1 && line === "") { break; }
+          j = eol === -1 ? source.length + 1 : eol + 1;
+          if ((h.strip ? line.replace(/^\t+/, "") : line) === h.tag) break;
           lines.push(line);
-          if (eol === -1) break;
         }
-        const last = commands[commands.length - 1];
-        if (last) last.stdin += lines.join("\n") + "\n";
-        i = j - 1;
+        h.owner.stdin += lines.join("\n") + "\n";
+        i = Math.min(j, source.length) - 1;
       }
       pendingHeredocs = [];
+    } else if (c === ")" && untilParen) {
+      endCommand(false);
+      return { commands, end: i };
     } else if (c === ";" || c === "|" || c === "&" || c === "(" || c === ")") {
       if (c === "&" && next === ">") { startWord().text += "&"; continue; } // &> is a redirect
-      endCommand();
+      const pipe = c === "|" && next !== "|";
+      endCommand(pipe);
       if ((c === "&" && next === "&") || (c === "|" && (next === "|" || next === "&"))) i += 1;
     } else if (/\s/.test(c)) {
       endWord();
@@ -180,8 +203,8 @@ function split(source) {
       startWord().text += c;
     }
   }
-  endCommand();
-  return commands;
+  endCommand(false);
+  return { commands, end: source.length };
 }
 
 // ---- reading one command -------------------------------------------------------
@@ -243,6 +266,7 @@ function wipes(raw) {
 const isEnvFile = (word) => {
   let t = word.text;
   if (/\s/.test(t)) return false; // a sentence, not a file name
+  if (/^--exclude(-dir|-from)?=/.test(t)) return false; // names what to leave out
   if (/^--?[\w-]+=/.test(t)) t = t.replace(/^--?[\w-]+=/, ""); // --env-file=.env.local
   const base = t.replace(/^.*\//, "");
   return /^\.env(\*|\..+)?$/.test(base) && base !== ".env.example";
@@ -289,7 +313,8 @@ function judge(command) {
     const rest = args.slice(i + 1);
     const restFlags = rest.filter((a) => !a.quoted && a.text.startsWith("-")).map((a) => a.text);
     if (verb === "commit") {
-      if (restFlags.some((f) => f === "--no-verify" || /^-[a-zA-Z]*n[a-zA-Z]*$/.test(f))) deny("Checks are not skipped. Fix what the check reports.");
+      // -n is the short form of --no-verify; -uno is -u with a value
+      if (restFlags.some((f) => f === "--no-verify" || (/^-[a-zA-Z]*n[a-zA-Z]*$/.test(f) && !/^-u/.test(f)))) deny("Checks are not skipped. Fix what the check reports.");
       return; // the rest of a commit is words
     }
     if (verb === "push") {
@@ -302,7 +327,9 @@ function judge(command) {
       // No branch named, or HEAD: the push goes to the branch we are on.
       if ((dests.length === 0 || dests.some((d) => d === "HEAD" || d === "@")) && currentBranch() === "main") deny(NO_MAIN);
     }
-    if (args.some(isEnvFile)) deny(NO_ENV);
+    // Verbs that read or stage a file's contents. `git rm --cached .env.local`
+    // and `git check-ignore .env.local` are how a careful session fixes a mistake.
+    if (["add", "diff", "show", "stash", "blame", "cat-file", "mv", "checkout", "restore"].includes(verb) && rest.some(isEnvFile)) deny(NO_ENV);
     return; // `git rm` is git's own, undoable, delete
   }
 
@@ -317,8 +344,10 @@ function judge(command) {
 
   // Destructive SQL, where a database client is being run (directly, or
   // through something like `docker exec db psql`).
-  if (w.some((x) => ["psql", "pg_restore", "pgcli", "neonctl"].includes(nameOf(x)))) {
-    if (args.some((a) => destroysRows(a.text)) || destroysRows(command.stdin)) deny(NO_SQL);
+  if (w.some((x) => ["psql", "pg_restore", "pgcli", "neonctl", "neon"].includes(nameOf(x)))) {
+    const fed = command.pipedFrom ? unwrap(command.pipedFrom.words) : [];
+    const piped = ["echo", "printf", "cat"].includes(nameOf(fed[0])) ? fed.slice(1).map((a) => a.text).join(" ") + " " + command.pipedFrom.stdin : "";
+    if (args.some((a) => destroysRows(a.text)) || destroysRows(command.stdin) || destroysRows(piped)) deny(NO_SQL);
   }
 
   // Env files. A search pattern and the text an echo prints are words; every
@@ -385,9 +414,17 @@ function judge(command) {
       const at = flags.some((f) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(f)) ? -1 : args.findIndex((a) => !/\s/.test(a.text) && nameOf(a) === "ship.sh");
       if (at !== -1) scriptArgs = texts.slice(at + 1);
     } else if (["npm", "pnpm", "yarn", "bun"].includes(name)) {
+      // The script is the first plain word after "run". For npm, only what
+      // follows a bare -- reaches the script: `npm run ship --check-only`
+      // gives the flag to npm, and the script ships.
       const run = texts.findIndex((t) => t === "run" || t === "run-script");
-      const at = run !== -1 ? run + 1 : name === "npm" ? -1 : texts.findIndex((t) => !t.startsWith("-"));
-      if (at !== -1 && texts[at] === "ship") scriptArgs = texts.slice(at + 1).filter((t, j) => !(j === 0 && t === "--"));
+      const start = run !== -1 ? run + 1 : name === "npm" ? -1 : 0;
+      const at = start === -1 ? -1 : texts.findIndex((t, j) => j >= start && !t.startsWith("-"));
+      if (at !== -1 && texts[at] === "ship") {
+        const after = texts.slice(at + 1);
+        const dd = after.indexOf("--");
+        scriptArgs = name === "npm" ? (dd === -1 ? [] : after.slice(dd + 1)) : after.filter((t) => t !== "--");
+      }
     } else if (name === "node") {
       const run = texts.indexOf("--run");
       if (run !== -1 && texts[run + 1] === "ship") scriptArgs = texts.slice(run + 2).filter((t, j) => !(j === 0 && t === "--"));
@@ -396,7 +433,12 @@ function judge(command) {
   }
 }
 
-split(cmd).forEach(judge);
+// A command too strange to read is refused, never waved through.
+try {
+  split(cmd).forEach(judge);
+} catch {
+  deny("guard-bash could not make sense of this command, so it refused it. Write it more simply.");
+}
 
 // Preview-first: going live is the owner's call, every time.
 if (wouldShip) {

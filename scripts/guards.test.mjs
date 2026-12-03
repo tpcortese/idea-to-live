@@ -525,3 +525,64 @@ test("guard-bash: a command that is not text is refused, not waved through", () 
   assert.equal(hook("guard-bash.mjs", { command: ["rm", "-rf", "/"] }), "deny");
   assert.equal(hook("guard-bash.mjs", { command: { a: 1 } }), "deny");
 });
+
+// ---- guard-bash: the splitter itself ----------------------------------------
+
+const apostropheCommit = `git commit -m "$(cat <<'EOF'
+Don't split inside a heredoc (or a bracket
+
+It's still one message.
+EOF
+)"`;
+
+for (const tail of [" && git push --force", " && git push origin main", " && rm -rf ."]) {
+  test(`guard-bash: an apostrophe in a commit message does not hide "${tail.trim()}"`, () => {
+    assert.equal(bash(apostropheCommit), "allow");
+    assert.equal(bash(apostropheCommit + tail), "deny");
+  });
+}
+for (const cmd of [
+  "echo done # don't forget\ngit push --force",
+  'git status # see "notes\nrm -rf .',
+  'echo "$(echo "don\'t")" && git push --force',
+  "bash <<EOF && echo ok\ngit push origin main\nEOF",
+  "bash <<'EOF' 2>&1 | tail -5\nrm -rf .\nEOF",
+  "psql <<SQL && echo ok\ndrop table notes;\nSQL",
+  "cat <<< x; rm -rf .",
+  "neon connection-string --psql -- -c 'drop table notes'",
+  "echo 'drop table notes' | psql",
+  "cat <(git push --force origin x)",
+  "eval ".repeat(3000) + "true",
+  "$(".repeat(2000) + "true" + ")".repeat(2000),
+]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd.slice(0, 50))}`, () => assert.equal(bash(cmd), "deny"));
+}
+for (const cmd of [
+  "git check-ignore .env.local",
+  "git rm --cached .env.local",
+  "git grep -n '.env.local'",
+  "grep -rn KEY . --exclude='.env*'",
+  "git commit -m x -uno",
+  "echo $(( 1 + 2 ))",
+  "echo ok # rm -rf / would be bad",
+  "case $x in a) echo a;; esac",
+  "[[ -f package.json ]] && echo yes",
+  "echo 'select 1' | psql -d app_dev",
+  "cat <<< hello",
+]) {
+  test(`guard-bash: allows ${JSON.stringify(cmd.slice(0, 50))}`, () => assert.equal(bash(cmd), "allow"));
+}
+test("guard-bash: many here-strings on one line do not hang", () => {
+  const started = Date.now();
+  bash(Array.from({ length: 200 }, (_, n) => `cat <<< w${n}`).join("; "));
+  assert.ok(Date.now() - started < 3000);
+});
+test("guard-bash: only `--` hands --check-only to the npm script", () => {
+  const files = { "docs/status.md": "Shipping mode: preview first\n" };
+  for (const c of ["npm run ship --check-only", "npm run -s ship", "npm run --silent ship", "npm run ship --check-only -- --verbose"]) {
+    assert.equal(bash(c, files), "ask", c);
+  }
+  for (const c of ["npm run ship -- --check-only", "npm run -s ship -- --check-only", "yarn ship --check-only"]) {
+    assert.equal(bash(c, files), "allow", c);
+  }
+});
