@@ -8,7 +8,8 @@
 // one word of text, never a command. Each command is then judged by its name
 // (without its folder) and its arguments, after wrappers such as sudo, env,
 // time and timeout are taken off. Text handed to `bash -c`, `eval`, `$( )`,
-// backticks or a heredoc feeding a shell is read as a command line of its own.
+// backticks, a heredoc feeding a shell, or echo/printf/cat piped into a shell
+// is read as a command line of its own.
 //
 // What this promises: the plain form of each dangerous command is stopped,
 // written bare, with a path, behind a wrapper, inside `bash -c`, in a subshell,
@@ -167,7 +168,11 @@ function lex(source, from, untilParen) {
       if (c === ">" && next === ">") i += 1;
       if (source[i + 1] === "&") {
         i += 1;
-        while (/[\d-]/.test(source[i + 1] ?? "")) i += 1; // 2>&1 names no file
+        // >&2, 2>&1 and >&- copy or close a stream and name no file; `>& file`
+        // sends both streams to that file, the same as `&> file`.
+        const dup = source.slice(i + 1).match(/^\s*(\d+|-)(?=$|[\s;&|()<>])/);
+        if (dup) i += dup[0].length;
+        else redirectNext = true;
       } else if (source[i + 1] === "(") {
         i = substitution(i + 2); // process substitution: <( ... ) and >( ... )
       } else redirectNext = true;
@@ -280,6 +285,38 @@ const currentBranch = () => {
   }
 };
 
+// Does a shell given these arguments run its standard input as a script? It
+// does unless it was given -c or a script file. With -s, the words after the
+// options are the script's arguments, not a file: `bash -s -- arg <<EOF`.
+function readsStdin(args) {
+  let i = 0;
+  let s = false;
+  while (i < args.length) {
+    const t = args[i].text;
+    if (t === "--" || t === "-") { i += 1; break; }
+    if (/^[-+][oO]$/.test(t) || /^--(rcfile|init-file)$/.test(t)) i += 2; // takes a value
+    else if (/^-[a-zA-Z]+$/.test(t)) {
+      if (t.includes("c")) return false;
+      if (t.includes("s")) s = true;
+      i += 1;
+    } else if (/^(\+[a-zA-Z]+|--[\w-]+)$/.test(t)) i += 1;
+    else break;
+  }
+  return s || i >= args.length;
+}
+
+// The text a command reads from a pipe, when that text is written on this
+// line: what echo or printf prints, or the heredoc or here-string fed to cat.
+// printf's \n is read as a line break, so each printed line is a command.
+function pipedText(command) {
+  const from = command.pipedFrom;
+  const fed = from ? unwrap(from.words) : [];
+  const n = nameOf(fed[0]);
+  if (!["echo", "printf", "cat"].includes(n)) return "";
+  const words = fed.slice(1).filter((a, j) => !(n === "echo" && j === 0 && !a.quoted && /^-[neE]+$/.test(a.text)));
+  return (words.map((a) => a.text).join(" ") + "\n" + from.stdin).replace(/\\n/g, "\n");
+}
+
 const DESTRUCTIVE_SQL = /\b(drop\s+(table|database|schema|view|materialized\s+view|type|index|sequence)\b|truncate\b)/i;
 const destroysRows = (sql) =>
   DESTRUCTIVE_SQL.test(sql) || sql.split(";").some((s) => /^\s*delete\s+from\b/i.test(s) && !/\bwhere\b/i.test(s));
@@ -302,7 +339,11 @@ function judge(command) {
   if (SHELLS.has(name)) {
     const c = args.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a.text));
     if (c !== -1 && args[c + 1]) split(args[c + 1].text).forEach(judge);
-    if (command.stdin && c === -1 && !args.some((a) => !a.text.startsWith("-"))) split(command.stdin).forEach(judge);
+    if (c === -1 && readsStdin(args)) {
+      if (command.stdin) split(command.stdin).forEach(judge);
+      const piped = pipedText(command);
+      if (piped.trim()) split(piped).forEach(judge);
+    }
   }
   if (name === "eval") split(texts.join(" ")).forEach(judge);
 
@@ -345,8 +386,7 @@ function judge(command) {
   // Destructive SQL, where a database client is being run (directly, or
   // through something like `docker exec db psql`).
   if (w.some((x) => ["psql", "pg_restore", "pgcli", "neonctl", "neon"].includes(nameOf(x)))) {
-    const fed = command.pipedFrom ? unwrap(command.pipedFrom.words) : [];
-    const piped = ["echo", "printf", "cat"].includes(nameOf(fed[0])) ? fed.slice(1).map((a) => a.text).join(" ") + " " + command.pipedFrom.stdin : "";
+    const piped = pipedText(command);
     if (args.some((a) => destroysRows(a.text)) || destroysRows(command.stdin) || destroysRows(piped)) deny(NO_SQL);
   }
 
@@ -380,7 +420,10 @@ function judge(command) {
     while (i < args.length && args[i].text.startsWith("-")) {
       const f = args[i].text;
       if (/^-I/.test(f)) placeholder = f.length > 2 ? f.slice(2) : args[i + 1]?.text ?? "{}";
-      i += /^-[IiLnPsEd]$/.test(f) ? 2 : 1;
+      // -i and --replace take their value attached, or none: then it is {}
+      else if (/^-i/.test(f)) placeholder = f.slice(2) || "{}";
+      else if (/^--replace(=|$)/.test(f)) placeholder = f.slice(10) || "{}";
+      i += /^-[ILnPsEd]$/.test(f) ? 2 : 1;
     }
     const inner = args.slice(i);
     if (nameOf(inner[0]) === "rm" && recursive(inner.slice(1))) {

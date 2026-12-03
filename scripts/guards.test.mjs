@@ -586,3 +586,48 @@ test("guard-bash: only `--` hands --check-only to the npm script", () => {
     assert.equal(bash(c, files), "allow", c);
   }
 });
+
+// ---- guard-bash: the four gaps Bugbot found on PR #7 --------------------------
+
+for (const cmd of [
+  // script text piped into a shell is the script
+  "echo 'rm -rf /' | bash",
+  "echo -e 'ls\\nrm -rf /' | bash",
+  "printf 'git push origin main' | sh",
+  "printf 'ls\\ngit push --force\\n' | sh",
+  "cat <<'X' | bash\nrm -rf /\nX",
+  "echo 'rm -rf .' | bash -s",
+  "echo 'rm -rf .' | sudo bash -o pipefail",
+  // a heredoc to bash -s is the script, whatever arguments follow
+  "bash -s -- arg <<'X'\nrm -rf /\nX",
+  "bash -s x <<'X'\nrm -rf .\nX",
+  // >& file writes both streams to the file
+  "echo x >& .env",
+  "echo x >&.env.local",
+  "echo x 1>& .env",
+  // xargs -i takes no separate value; the next word is the command
+  "echo a | xargs -i rm -rf /",
+  "find . | xargs -i rm -rf {}",
+  "find . | xargs --replace rm -rf {}",
+]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd.slice(0, 50))}`, () => assert.equal(bash(cmd), "deny"));
+}
+for (const cmd of [
+  "echo 'ls -la' | bash",
+  "echo 'rm -rf /' | bash scripts/x.sh",
+  "echo 'rm -rf /' | bash -c 'cat'",
+  "bash scripts/x.sh <<'X'\nrm -rf /\nX",
+  "echo hi >&2",
+  "echo hi >& 2; ls",
+  "ls 2>&-",
+  "echo x >& /tmp/out",
+  "ls .next/cache | xargs -i rm -rf .next/cache/{}",
+  "ls .next/cache | xargs -i% rm -rf .next/cache/%",
+  "ls | xargs -i echo {}",
+]) {
+  test(`guard-bash: allows ${JSON.stringify(cmd.slice(0, 50))}`, () => assert.equal(bash(cmd), "allow"));
+}
+test("guard-bash: preview-first holds when the ship command is piped into a shell", () => {
+  const files = { "docs/status.md": "Shipping mode: preview first\n" };
+  for (const c of ["echo 'npm run ship' | bash", "bash -s -- x <<'EOF'\nnpm run ship\nEOF"]) assert.equal(bash(c, files), "ask", c);
+});
