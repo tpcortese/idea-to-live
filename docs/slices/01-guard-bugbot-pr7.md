@@ -1,6 +1,6 @@
 # 01. The command guard closes the gaps Bugbot found on PR #7
 
-Status: building
+Status: shipped
 Date: 2026-12-03
 
 # The ask (frozen at the owner's yes)
@@ -17,11 +17,11 @@ The owner can trust that the four ways Bugbot found to slip a dangerous command 
 
 ## The checks that prove it
 
-- [ ] `echo 'rm -rf /' | bash`, `printf 'git push origin main' | sh` and `cat <<X | bash` with a dangerous body are refused.
-- [ ] A heredoc to `bash -s -- arg` is read and refused when dangerous.
-- [ ] `echo x >& .env` is refused, while `>&2`, `2>&1` and `>&-` still work.
-- [ ] `xargs -i rm -rf /` is refused, while a scoped `xargs -i rm -rf .next/cache/{}` is allowed.
-- [ ] Nothing the guard refused before is allowed now.
+- [x] `echo 'rm -rf /' | bash`, `printf 'git push origin main' | sh` and `cat <<X | bash` with a dangerous body are refused.
+- [x] A heredoc to `bash -s -- arg` is read and refused when dangerous.
+- [x] `echo x >& .env` is refused, while `>&2`, `2>&1` and `>&-` still work.
+- [x] `xargs -i rm -rf /` is refused, while a scoped `xargs -i rm -rf .next/cache/{}` is allowed.
+- [x] Nothing the guard refused before is allowed now.
 
 ## What this leaves out
 
