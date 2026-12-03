@@ -25,3 +25,4 @@ Ideas that are good and not for the current slice. Nothing here is lost.
 
 | # | Slice | Date | What a person can do now |
 |---|---|---|---|
+| 01 | [Guard closes the Bugbot gaps from PR #7](slices/01-guard-bugbot-pr7.md) | 2026-12-03 | Trust that piped scripts, `bash -s` heredocs, `>& .env` and `xargs -i rm` are stopped by the command guard (PR #8) |
