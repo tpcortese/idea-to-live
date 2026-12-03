@@ -121,6 +121,8 @@ for (const sql of [
   "update notes set body = '';",
   "alter table notes rename column body to text;",
   "alter table notes rename to memos;",
+  "ALTER TABLE notes RENAME body TO text;",
+  'alter table notes rename "body" to "text";',
   "drop view recent_notes;",
   "drop type mood;",
 ]) {
@@ -178,6 +180,23 @@ for (const cmd of [
   "command git push origin main",
   "if true; then git push origin main; fi",
   "find . -maxdepth 2 -delete",
+  "find . -type f -exec rm -rf {} +",
+  "find . -exec rm -r {} \\;",
+  "find . | /usr/bin/xargs rm -rf",
+  "find . -type f -delete",
+  "find . -type d -delete",
+  "find -delete",
+  "find -H . -delete",
+  "find . .next -delete",
+  "/usr/bin/git push origin main",
+  "/usr/bin/git push --force origin x",
+  "/usr/bin/git commit -m x --no-verify",
+  "grep KEY .env.local app",
+  "rg SECRET lib .env.production",
+  "cat .gitignore .env",
+  'bash -c "git push origin main"',
+  "sh -c 'rm -rf .'",
+  'eval "rm -rf ~"',
   "psql -c 'DELETE FROM notes'",
   'psql "$DATABASE_URL" -c "truncate notes"',
   "rm -rf $PWD",
@@ -270,6 +289,15 @@ for (const cmd of [
   "psql -c 'select count(*) from notes'",
   "sudo service postgresql start",
   "time npm run check",
+  "rm -rf *.*",
+  "rm -f *~",
+  "git -C app rm -r --cached .",
+  "grep -rn '.env' app lib docs",
+  "rg -n 'process.env' app",
+  "grep -e '.env.local' -rn docs",
+  "find .next -type f -exec rm -rf {} +",
+  "find . -name '*.tmp' -exec rm -r {} +",
+  'bash -c "npm run check"',
 ]) {
   test(`guard-bash: allows "${cmd}"`, () => assert.equal(bash(cmd), "allow"));
 }
@@ -284,6 +312,9 @@ test("guard-bash: in preview-first mode, shipping asks; checking does not", () =
   assert.equal(bash("npm run-script ship", files), "ask");
   assert.equal(bash("npm --prefix . run ship", files), "ask");
   for (const c of ["./scripts/ship.sh", "scripts/ship.sh", "timeout 600 npm run ship", "time npm run ship", "env CI=1 npm run ship", "npx npm run ship", "CI=1 npm run ship", "(npm run ship)"]) {
+    assert.equal(bash(c, files), "ask", c);
+  }
+  for (const c of ['bash -c "npm run ship"', "/usr/bin/npm run ship", "sh -c 'cd . && npm run ship'", "/bin/bash scripts/ship.sh"]) {
     assert.equal(bash(c, files), "ask", c);
   }
   assert.equal(bash("cat scripts/ship.sh", files), "allow");
@@ -392,4 +423,166 @@ test("guard-bash: the project's own absolute path counts as the project", () => 
   });
   rmSync(dir, { recursive: true, force: true });
   assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, "deny");
+});
+
+// ---- guard-bash: read the way a shell reads ---------------------------------
+// Cases from a side-by-side run of about two thousand inputs.
+
+const heredocCommit = `git commit -m "$(cat <<'EOF'
+Explain the guard
+
+- bash -c "npm run ship" must ask; rm -rf / is refused
+- never read .env files; never git push --force origin main
+- the --check-only form is exempt; ship.sh refuses any other option.
+EOF
+)"`;
+
+for (const cmd of [
+  heredocCommit,
+  'git commit -m "Describe --no-verify in the guide"',
+  "git commit -m 'one\nrm -rf /\nthree'",
+  "cat > /tmp/notes.md <<'EOF'\nNever read .env.local\nrm -rf . would be bad\nEOF",
+  "npm run dev &",
+  "npm run dev > /tmp/dev.log 2>&1 &",
+  "ls .next/cache | xargs -I{} rm -rf .next/cache/{}",
+  "psql -d app_dev -c \"delete from notes where id = 3\"",
+  "psql -d app_dev -c 'select 1; insert into notes (body) values (1)'",
+  "for f in app/*.tsx; do grep -l use $f; done",
+  "if npm run check; then echo ok; fi",
+  "sh -c \"cat scripts/ship.sh\"",
+  "git add -A",
+  "git diff --stat origin/main...HEAD",
+  "node --env-file=.env.example scripts/x.mjs",
+  "echo 'cat .env.local is refused' > /tmp/x",
+]) {
+  test(`guard-bash: allows ${JSON.stringify(cmd.slice(0, 60))}`, () => assert.equal(bash(cmd), "allow"));
+}
+
+for (const cmd of [
+  "npm run dev & git push origin main",
+  "npm run dev & rm -rf .",
+  "npm run dev & gh pr create --fill",
+  "if git push origin main; then echo ok; fi",
+  "while ! git push --force origin x; do sleep 1; done",
+  "(rm -rf .)",
+  "(rm -rf .git)",
+  "(cat .env)",
+  "(git push --force)",
+  "timeout -k 5 600 git push --force origin x",
+  "sudo -u root psql -c 'drop table notes'",
+  'bash -c "git commit -m \\"msg\\" --no-verify"',
+  'bash -c "psql -c \\"delete from notes\\""',
+  'psql -c "delete from notes" -d app',
+  'psql -c "delete from notes" 2>&1',
+  'psql -c "begin; drop table notes; commit"',
+  "psql -d app <<'EOF'\ndrop table notes;\nEOF",
+  "psql -d app <<< 'truncate notes'",
+  "docker exec db psql -c 'drop table notes'",
+  "git commit -n -m x",
+  "git commit -anm x",
+  "git add -f .env",
+  "git add .env.local",
+  "git diff .env.local",
+  "git stash push .env",
+  "rm -rf .*",
+  "rm -rf ./.*",
+  "node --env-file=.env.local scripts/seed.mjs",
+  "docker run --env-file=.env x",
+  "echo $(cat .env)",
+  "export $(cat .env)",
+  "echo `cat .env.local`",
+  "cat<.env",
+  "cat .env>/tmp/x",
+  "echo x &> .env",
+  "rg -g '.env*' .",
+  "eval gh pr create --fill",
+  "bash <<'EOF'\ngit push origin main\nEOF",
+  "sh -c 'npm run dev & rm -rf ~'",
+]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd.slice(0, 60))}`, () => assert.equal(bash(cmd), "deny"));
+}
+
+test("guard-bash: a push that names no branch is refused while on main", () => {
+  const onMain = { ".git/HEAD": "ref: refs/heads/main\n" };
+  const onBranch = { ".git/HEAD": "ref: refs/heads/claude/work\n" };
+  for (const c of ["git push", "git push origin HEAD", "git push -u origin HEAD", "git push origin"]) {
+    assert.equal(bash(c, onMain), "deny", c);
+    assert.equal(bash(c, onBranch), "allow", c);
+  }
+});
+
+test("guard-bash: preview-first holds through subshells, backgrounding and redirects", () => {
+  const files = { "docs/status.md": "Shipping mode: preview first\n" };
+  for (const c of ["(./scripts/ship.sh)", "npm run ship&", "npm run ship > /tmp/out.txt 2>&1", "sh -c 'npm run check && npm run ship'", "bash <<'EOF'\nnpm run ship\nEOF"]) {
+    assert.equal(bash(c, files), "ask", c);
+  }
+  for (const c of ["npm run ship -- --check-only 2>&1 | tail -20", "npm run ship -- --check-only > /tmp/out.txt", "bash -n scripts/ship.sh", "sh -c \"cat scripts/ship.sh\"", heredocCommit, "npm pkg get scripts.ship"]) {
+    assert.equal(bash(c, files), "allow", c);
+  }
+});
+
+test("guard-bash: a command that is not text is refused, not waved through", () => {
+  assert.equal(hook("guard-bash.mjs", { command: ["rm", "-rf", "/"] }), "deny");
+  assert.equal(hook("guard-bash.mjs", { command: { a: 1 } }), "deny");
+});
+
+// ---- guard-bash: the splitter itself ----------------------------------------
+
+const apostropheCommit = `git commit -m "$(cat <<'EOF'
+Don't split inside a heredoc (or a bracket
+
+It's still one message.
+EOF
+)"`;
+
+for (const tail of [" && git push --force", " && git push origin main", " && rm -rf ."]) {
+  test(`guard-bash: an apostrophe in a commit message does not hide "${tail.trim()}"`, () => {
+    assert.equal(bash(apostropheCommit), "allow");
+    assert.equal(bash(apostropheCommit + tail), "deny");
+  });
+}
+for (const cmd of [
+  "echo done # don't forget\ngit push --force",
+  'git status # see "notes\nrm -rf .',
+  'echo "$(echo "don\'t")" && git push --force',
+  "bash <<EOF && echo ok\ngit push origin main\nEOF",
+  "bash <<'EOF' 2>&1 | tail -5\nrm -rf .\nEOF",
+  "psql <<SQL && echo ok\ndrop table notes;\nSQL",
+  "cat <<< x; rm -rf .",
+  "neon connection-string --psql -- -c 'drop table notes'",
+  "echo 'drop table notes' | psql",
+  "cat <(git push --force origin x)",
+  "eval ".repeat(3000) + "true",
+  "$(".repeat(2000) + "true" + ")".repeat(2000),
+]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd.slice(0, 50))}`, () => assert.equal(bash(cmd), "deny"));
+}
+for (const cmd of [
+  "git check-ignore .env.local",
+  "git rm --cached .env.local",
+  "git grep -n '.env.local'",
+  "grep -rn KEY . --exclude='.env*'",
+  "git commit -m x -uno",
+  "echo $(( 1 + 2 ))",
+  "echo ok # rm -rf / would be bad",
+  "case $x in a) echo a;; esac",
+  "[[ -f package.json ]] && echo yes",
+  "echo 'select 1' | psql -d app_dev",
+  "cat <<< hello",
+]) {
+  test(`guard-bash: allows ${JSON.stringify(cmd.slice(0, 50))}`, () => assert.equal(bash(cmd), "allow"));
+}
+test("guard-bash: many here-strings on one line do not hang", () => {
+  const started = Date.now();
+  bash(Array.from({ length: 200 }, (_, n) => `cat <<< w${n}`).join("; "));
+  assert.ok(Date.now() - started < 3000);
+});
+test("guard-bash: only `--` hands --check-only to the npm script", () => {
+  const files = { "docs/status.md": "Shipping mode: preview first\n" };
+  for (const c of ["npm run ship --check-only", "npm run -s ship", "npm run --silent ship", "npm run ship --check-only -- --verbose"]) {
+    assert.equal(bash(c, files), "ask", c);
+  }
+  for (const c of ["npm run ship -- --check-only", "npm run -s ship -- --check-only", "yarn ship --check-only"]) {
+    assert.equal(bash(c, files), "allow", c);
+  }
 });

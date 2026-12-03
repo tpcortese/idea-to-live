@@ -2,10 +2,23 @@
 // PreToolUse hook for Bash.
 //   deny - the few commands that are hard to undo; each rule names the safe way
 //   ask  - shipping to the live site once the project is in preview-first mode
-// This is a seatbelt, not a sandbox: it stops the plain mistakes. A shell can
-// always spell a command some way a pattern does not expect. What contains the
-// damage is that the session runs in a throwaway cloud machine and the project
-// lives in GitHub, where every commit can be restored.
+//
+// How it reads: the command line is split the way a shell splits it, so quotes,
+// heredocs and escapes are respected. A commit message or a search pattern is
+// one word of text, never a command. Each command is then judged by its name
+// (without its folder) and its arguments, after wrappers such as sudo, env,
+// time and timeout are taken off. Text handed to `bash -c`, `eval`, `$( )`,
+// backticks or a heredoc feeding a shell is read as a command line of its own.
+//
+// What this promises: the plain form of each dangerous command is stopped,
+// written bare, with a path, behind a wrapper, inside `bash -c`, in a subshell,
+// or as one part of a longer line.
+// What it does not promise: to out-think a shell. A command assembled from a
+// variable, an alias, a glob that happens to match, or a script written to disk
+// and then run is invisible to any reader of text. This is a seatbelt, not a
+// sandbox. What contains the damage is that the session runs in a throwaway
+// cloud machine and the project lives in GitHub, where every commit can be
+// restored.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -18,133 +31,420 @@ function decide(decision, reason) {
   process.exit(0);
 }
 
-let cmd = "";
+let cmd;
 try {
-  cmd = JSON.parse(readFileSync(0, "utf8"))?.tool_input?.command ?? "";
+  cmd = JSON.parse(readFileSync(0, "utf8"))?.tool_input?.command;
 } catch {
   decide("deny", "guard-bash could not read its input, so it refused the command.");
 }
-if (!cmd) process.exit(0);
+if (cmd === undefined || cmd === null || cmd === "") process.exit(0);
+if (typeof cmd !== "string") decide("deny", "guard-bash was given a command that is not text, so it refused it.");
 
 const deny = (why) => decide("deny", why);
-const WIPE = "That would delete the project, the home folder or the whole disk. Name the specific path to remove.";
-const NOT_THE_RM_COMMAND = new Set(["git", "npm", "pnpm", "yarn", "docker", "gh"]);
 const projectDir = (process.env.CLAUDE_PROJECT_DIR || process.cwd()).replace(/\/+$/, "");
+const WIPE = "That would delete the project, the home folder or the whole disk. Name the specific path to remove.";
+const UNKNOWN_TARGETS = "A recursive delete whose targets come from another command removes whatever that command produces. List the paths, then remove them by name.";
+const NO_MAIN = "Nothing is pushed straight to main. `npm run ship` checks the work, merges it, and confirms it is live.";
+const NO_FORCE = "Force pushes rewrite history other sessions rely on. Merge origin/main into the branch instead.";
+const NO_ENV = "Env files hold secrets and are not read, written or loaded from a session. Read .env.example for the names; values stay in Vercel.";
+const NO_SQL = "Destructive database statements need the owner's yes in the conversation first, and belong in a numbered migration.";
 
-// Does this rm target resolve to the project, the home folder or the disk root?
-// Resolved the way the shell would, so ./ ~/ /* "$HOME"/ ./. a/.. $PWD and the
-// project's own absolute path all come out the same.
+// ---- splitting a command line the way a shell does ----------------------------
+
+// Returns the commands on the line. Each command is
+//   { words: [{ text, quoted, redirect }], stdin, pipedFrom }
+// where a word's text has its quotes and escapes resolved, stdin is the text of
+// a heredoc or here-string fed to the command, and pipedFrom is the command
+// whose output it reads. Text inside $( ) and backticks is read by this same
+// function, so quotes, heredocs and comments mean the same thing at any depth.
+function split(source) {
+  return lex(source, 0, false).commands;
+}
+
+function lex(source, from, untilParen) {
+  const commands = [];
+  let current = { words: [], stdin: "", pipedFrom: null };
+  let cur = null; // the word being built
+  let redirectNext = false;
+  let hereStringNext = false;
+  let pendingHeredocs = [];
+  let pipeNext = null;
+
+  const startWord = () => (cur ??= { text: "", quoted: false, redirect: redirectNext });
+  const endWord = () => {
+    if (!cur) return;
+    if (hereStringNext) current.stdin += cur.text + "\n";
+    else current.words.push(cur);
+    cur = null;
+    redirectNext = false;
+    hereStringNext = false;
+  };
+  const endCommand = (piped) => {
+    endWord();
+    const finished = current;
+    if (finished.words.length) {
+      finished.pipedFrom = pipeNext;
+      commands.push(finished);
+    }
+    pipeNext = piped && finished.words.length ? finished : null;
+    current = { words: [], stdin: "", pipedFrom: null };
+    redirectNext = false;
+    hereStringNext = false;
+  };
+  const substitution = (start) => {
+    const inner = lex(source, start, true);
+    commands.push(...inner.commands);
+    return inner.end; // index of the closing bracket
+  };
+  const backticks = (start) => {
+    let e = start;
+    while (e < source.length && source[e] !== "`") e += source[e] === "\\" ? 2 : 1;
+    commands.push(...lex(source.slice(start, e), 0, false).commands);
+    return e;
+  };
+
+  let i = from;
+  for (; i < source.length; i += 1) {
+    const c = source[i];
+    const next = source[i + 1];
+
+    if (c === "\\") {
+      if (next === "\n") { i += 1; continue; }
+      startWord().text += next ?? "";
+      i += 1;
+    } else if (c === "'") {
+      const end = source.indexOf("'", i + 1);
+      const stop = end === -1 ? source.length : end;
+      startWord().text += source.slice(i + 1, stop);
+      cur.quoted = true;
+      i = stop;
+    } else if (c === '"') {
+      startWord().quoted = true;
+      let j = i + 1;
+      for (; j < source.length && source[j] !== '"'; j += 1) {
+        if (source[j] === "\\" && /["\\$`\n]/.test(source[j + 1] ?? "")) { j += 1; cur.text += source[j] === "\n" ? "" : source[j]; }
+        else if (source[j] === "$" && source[j + 1] === "(" && source[j + 2] !== "(") { const word = cur; cur = null; j = substitution(j + 2); cur = word; cur.text += "$()"; }
+        else if (source[j] === "`") { const word = cur; cur = null; j = backticks(j + 1); cur = word; cur.text += "$()"; }
+        else cur.text += source[j];
+      }
+      i = j;
+    } else if (c === "$" && next === "(" && source[i + 2] === "(") {
+      // arithmetic: no commands inside
+      const e = source.indexOf("))", i + 3);
+      startWord().text += "$(())";
+      i = e === -1 ? source.length : e + 1;
+    } else if (c === "$" && next === "(") {
+      const word = startWord();
+      cur = null;
+      i = substitution(i + 2);
+      cur = word;
+      cur.text += "$()";
+    } else if (c === "`") {
+      const word = startWord();
+      cur = null;
+      i = backticks(i + 1);
+      cur = word;
+      cur.text += "$()";
+    } else if (c === "#" && !cur && (i === 0 || /[\s;&|()]/.test(source[i - 1]))) {
+      // a comment runs to the end of the line
+      const eol = source.indexOf("\n", i);
+      i = (eol === -1 ? source.length : eol) - 1;
+    } else if (c === "<" && next === "<" && source[i + 2] === "<") {
+      endWord();
+      hereStringNext = true; // the next word is the command's input
+      i += 2;
+    } else if (c === "<" && next === "<") {
+      endWord();
+      const m = source.slice(i + 2).match(/^-?\s*(["']?)([\w.-]+)\1/);
+      if (m) {
+        pendingHeredocs.push({ tag: m[2], strip: source[i + 2] === "-", owner: current });
+        i += 1 + m[0].length;
+      } else i += 1;
+    } else if (c === ">" || c === "<") {
+      // a redirect: an fd number or & just before it is part of the operator
+      if (cur && /^(\d+|&)$/.test(cur.text) && !cur.quoted) cur = null;
+      else endWord();
+      if (c === ">" && next === ">") i += 1;
+      if (source[i + 1] === "&") {
+        i += 1;
+        while (/[\d-]/.test(source[i + 1] ?? "")) i += 1; // 2>&1 names no file
+      } else if (source[i + 1] === "(") {
+        i = substitution(i + 2); // process substitution: <( ... ) and >( ... )
+      } else redirectNext = true;
+    } else if (c === "\n") {
+      endCommand(false);
+      // heredoc bodies start on the line after the one that opened them, and
+      // belong to the command that opened them
+      for (const h of pendingHeredocs) {
+        const lines = [];
+        let j = i + 1;
+        while (j <= source.length) {
+          const eol = source.indexOf("\n", j);
+          const line = source.slice(j, eol === -1 ? source.length : eol);
+          j = eol === -1 ? source.length + 1 : eol + 1;
+          if ((h.strip ? line.replace(/^\t+/, "") : line) === h.tag) break;
+          lines.push(line);
+        }
+        h.owner.stdin += lines.join("\n") + "\n";
+        i = Math.min(j, source.length) - 1;
+      }
+      pendingHeredocs = [];
+    } else if (c === ")" && untilParen) {
+      endCommand(false);
+      return { commands, end: i };
+    } else if (c === ";" || c === "|" || c === "&" || c === "(" || c === ")") {
+      if (c === "&" && next === ">") { startWord().text += "&"; continue; } // &> is a redirect
+      const pipe = c === "|" && next !== "|";
+      endCommand(pipe);
+      if ((c === "&" && next === "&") || (c === "|" && (next === "|" || next === "&"))) i += 1;
+    } else if (/\s/.test(c)) {
+      endWord();
+    } else {
+      startWord().text += c;
+    }
+  }
+  endCommand(false);
+  return { commands, end: source.length };
+}
+
+// ---- reading one command -------------------------------------------------------
+
+// A command's name without its folder: /usr/bin/git -> git.
+const nameOf = (w) => (w?.text ?? "").replace(/^.*\//, "");
+const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
+const KEYWORDS = new Set(["then", "do", "else", "elif", "if", "while", "until", "!", "{", "}", "fi", "done", "esac"]);
+
+// Takes wrappers off the front: VAR=x, sudo -u root, env -i A=b, time,
+// timeout -k 5 600, nohup, command, exec, npx, and shell keywords.
+function unwrap(words) {
+  let w = words.filter((x) => !x.redirect);
+  for (let changed = true; changed && w.length; ) {
+    changed = true;
+    const n = nameOf(w[0]);
+    if (KEYWORDS.has(w[0].text) && !w[0].quoted) w = w.slice(1);
+    else if (/^\w+=/.test(w[0].text) && !w[0].quoted) w = w.slice(1);
+    else if (["sudo", "command", "exec", "time", "nohup", "env", "npx", "nice", "stdbuf"].includes(n)) {
+      let i = 1;
+      while (i < w.length) {
+        if (n === "sudo" && /^-[ugUhp]$/.test(w[i].text)) i += 2;
+        else if (n === "env" && /^-[uC]$/.test(w[i].text)) i += 2;
+        else if (n === "nice" && w[i].text === "-n") i += 2;
+        else if (/^-/.test(w[i].text) || (/^\w+=/.test(w[i].text) && (n === "env" || n === "sudo"))) i += 1;
+        else break;
+      }
+      w = w.slice(i);
+    } else if (n === "timeout") {
+      let i = 1;
+      while (i < w.length && /^-/.test(w[i].text)) i += /^-[ks]$/.test(w[i].text) ? 2 : 1;
+      w = w.slice(i + 1); // then the duration
+    } else changed = false;
+  }
+  return w;
+}
+
+// True when the path is the project, the home folder, the disk root, or the
+// project's history. Resolved the way the shell would, so ./ ~/ /* "$HOME"/
+// ./. a/.. $PWD and the project's own absolute path all come out the same.
+// "*" and ".*" mean everything in the folder; a glob that names a subset
+// (*.log, *~, *.*) is a subset.
 function wipes(raw) {
-  let t = raw.replace(/["'\\]/g, "").replace(/\$\{?HOME\}?/g, "~").replace(/\$\{?PWD\}?/g, ".").replace(/\*+/g, "");
+  let t = raw.replace(/\$\{?HOME\}?/g, "~").replace(/\$\{?PWD\}?/g, ".");
   if (t === projectDir || t.startsWith(projectDir + "/")) t = "." + t.slice(projectDir.length);
   if (t === "~" || t.startsWith("~/")) t = t.slice(1);
   const kept = [];
   for (const part of t.split("/")) {
-    if (part === "" || part === ".") continue;
+    if (part === "" || part === "." || /^\.?\*+$/.test(part)) continue;
     if (part === "..") {
       if (kept.length === 0) return true; // climbs out of where it started
       kept.pop();
     } else kept.push(part);
   }
-  if (kept.length === 1 && kept[0] === ".git") return true; // the project's whole history
-  return kept.length === 0; // nothing left: the root, the home folder or the project itself
+  if (kept.length === 1 && kept[0] === ".git") return true;
+  return kept.length === 0;
 }
 
-// The command a part really runs, with what is wrapped around it taken off:
-// VAR=x, sudo, time, timeout 600, env, npx, nohup, "then", an opening bracket.
-function unwrap(part) {
-  let t = part.trim();
-  for (let before = ""; before !== t; ) {
-    before = t;
-    t = t
-      .replace(/^[({!]\s*/, "")
-      .replace(/^(then|do|else|elif)\s+/, "")
-      .replace(/^\w+=\S*\s+/, "")
-      .replace(/^(sudo|command|exec|time|nohup|env|npx)\s+((-\S+|\w+=\S*)\s+)*/, "")
-      .replace(/^timeout\s+(-\S+\s+)*\S+\s+/, "");
-  }
-  return t;
-}
+const isEnvFile = (word) => {
+  let t = word.text;
+  if (/\s/.test(t)) return false; // a sentence, not a file name
+  if (/^--exclude(-dir|-from)?=/.test(t)) return false; // names what to leave out
+  if (/^--?[\w-]+=/.test(t)) t = t.replace(/^--?[\w-]+=/, ""); // --env-file=.env.local
+  const base = t.replace(/^.*\//, "");
+  return /^\.env(\*|\..+)?$/.test(base) && base !== ".env.example";
+};
 
-// Each part of a compound command is judged alone, by what it runs. A commit
-// message or a search pattern may mention "drop", "truncate", "main" or
-// ".env*" freely: words are only dangerous to the command that acts on them.
-for (const part of cmd.replace(/\\\n/g, " ").split(/&&|\|\||[;|\n]/)) {
-  const seg = unwrap(part);
-  if (!seg) continue;
-  const bare = seg.replace(/["']/g, ""); // the same words with the quotes taken off
-  const words = seg.split(/\s+/);
-  const isGit = /^git\b/.test(seg);
-  const gitVerb = isGit ? (bare.match(/\bgit\s+(?:-[cC]\s+\S+\s+|--\S+\s+)*([a-z-]+)/) ?? [])[1] : undefined;
-
-  if (isGit && (gitVerb === "commit" || gitVerb === "push") && /\s--no-verify\b/.test(bare)) {
-    deny("Checks are not skipped. Fix what the check reports.");
+const currentBranch = () => {
+  try {
+    return readFileSync(path.join(projectDir, ".git", "HEAD"), "utf8").match(/^ref: refs\/heads\/(.+)$/m)?.[1] ?? "";
+  } catch {
+    return "";
   }
-  if (gitVerb === "push") {
-    if (/\s(--force(-with-lease)?|-[a-zA-Z]*f[a-zA-Z]*|--mirror)(\s|=|$)|\s\+\S/.test(bare)) {
-      deny("Force pushes rewrite history other sessions rely on. Merge origin/main into the branch instead.");
+};
+
+const DESTRUCTIVE_SQL = /\b(drop\s+(table|database|schema|view|materialized\s+view|type|index|sequence)\b|truncate\b)/i;
+const destroysRows = (sql) =>
+  DESTRUCTIVE_SQL.test(sql) || sql.split(";").some((s) => /^\s*delete\s+from\b/i.test(s) && !/\bwhere\b/i.test(s));
+
+let wouldShip = false;
+
+function judge(command) {
+  const all = command.words;
+  // A redirect names a file whatever the command is.
+  if (all.some((w) => w.redirect && isEnvFile(w))) deny(NO_ENV);
+
+  const w = unwrap(all);
+  if (!w.length) return;
+  const name = nameOf(w[0]);
+  const args = w.slice(1);
+  const texts = args.map((a) => a.text);
+  const flags = args.filter((a) => !a.quoted && a.text.startsWith("-")).map((a) => a.text);
+
+  // Text handed to a shell is a command line of its own.
+  if (SHELLS.has(name)) {
+    const c = args.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a.text));
+    if (c !== -1 && args[c + 1]) split(args[c + 1].text).forEach(judge);
+    if (command.stdin && c === -1 && !args.some((a) => !a.text.startsWith("-"))) split(command.stdin).forEach(judge);
+  }
+  if (name === "eval") split(texts.join(" ")).forEach(judge);
+
+  if (name === "git") {
+    let i = 0;
+    while (i < args.length && args[i].text.startsWith("-")) i += /^(-C|-c|--git-dir|--work-tree|--namespace)$/.test(args[i].text) ? 2 : 1;
+    const verb = args[i]?.text;
+    const rest = args.slice(i + 1);
+    const restFlags = rest.filter((a) => !a.quoted && a.text.startsWith("-")).map((a) => a.text);
+    if (verb === "commit") {
+      // -n is the short form of --no-verify; -uno is -u with a value
+      if (restFlags.some((f) => f === "--no-verify" || (/^-[a-zA-Z]*n[a-zA-Z]*$/.test(f) && !/^-u/.test(f)))) deny("Checks are not skipped. Fix what the check reports.");
+      return; // the rest of a commit is words
     }
-    if (/[\s:](refs\/heads\/)?main(?![\w./-])|\s--all\b/.test(bare)) {
-      deny("Nothing is pushed straight to main. `npm run ship` checks the work, merges it, and confirms it is live.");
+    if (verb === "push") {
+      if (restFlags.includes("--no-verify")) deny("Checks are not skipped. Fix what the check reports.");
+      const refs = rest.filter((a) => !a.text.startsWith("-")).map((a) => a.text);
+      if (restFlags.some((f) => /^(--force(-with-lease)?(=.*)?|--mirror|-[a-zA-Z]*f[a-zA-Z]*)$/.test(f)) || refs.some((r) => r.startsWith("+"))) deny(NO_FORCE);
+      if (restFlags.includes("--all")) deny(NO_MAIN);
+      const dests = refs.slice(1).map((r) => r.replace(/^\+/, "").replace(/^.*:/, "").replace(/^refs\/heads\//, ""));
+      if (dests.includes("main")) deny(NO_MAIN);
+      // No branch named, or HEAD: the push goes to the branch we are on.
+      if ((dests.length === 0 || dests.some((d) => d === "HEAD" || d === "@")) && currentBranch() === "main") deny(NO_MAIN);
+    }
+    // Verbs that read or stage a file's contents. `git rm --cached .env.local`
+    // and `git check-ignore .env.local` are how a careful session fixes a mistake.
+    if (["add", "diff", "show", "stash", "blame", "cat-file", "mv", "checkout", "restore"].includes(verb) && rest.some(isEnvFile)) deny(NO_ENV);
+    return; // `git rm` is git's own, undoable, delete
+  }
+
+  if (name === "gh") {
+    if (texts[0] === "auth" && texts[1] === "login") {
+      deny("GitHub is already connected through the session. Use `gh api repos/...` for anything the built-in tools do not cover.");
+    }
+    if (texts[0] === "pr" && (texts[1] === "create" || texts[1] === "merge")) {
+      deny("`gh pr create` and `gh pr merge` do not work in cloud sessions. `npm run ship` opens and merges the pull request with calls that do.");
     }
   }
-  // Everything below is about commands that act; a commit only records words.
-  if (gitVerb === "commit") continue;
 
-  if (/\bgh\s+auth\s+login\b/.test(bare)) {
-    deny("GitHub is already connected through the session. Use `gh api repos/...` for anything the built-in tools do not cover.");
-  }
-  if (/\bgh\s+pr\s+(create|merge)\b/.test(bare)) {
-    deny("`gh pr create` and `gh pr merge` do not work in cloud sessions. `npm run ship` opens and merges the pull request with calls that do.");
-  }
-
-  // Destructive SQL, only where a database client is being run.
-  if (/\b(psql|pg_restore|pgcli|neonctl|neon)\b|DATABASE_URL/.test(bare) &&
-      /\b(drop\s+(table|database|schema|view|materialized\s+view|type|index|sequence)\b|truncate\b|delete\s+from\s+\S+\s*($|[;)]))/i.test(bare)) {
-    deny("Destructive database statements need the owner's yes in the conversation first, and belong in a numbered migration.");
+  // Destructive SQL, where a database client is being run (directly, or
+  // through something like `docker exec db psql`).
+  if (w.some((x) => ["psql", "pg_restore", "pgcli", "neonctl", "neon"].includes(nameOf(x)))) {
+    const fed = command.pipedFrom ? unwrap(command.pipedFrom.words) : [];
+    const piped = ["echo", "printf", "cat"].includes(nameOf(fed[0])) ? fed.slice(1).map((a) => a.text).join(" ") + " " + command.pipedFrom.stdin : "";
+    if (args.some((a) => destroysRows(a.text)) || destroysRows(command.stdin) || destroysRows(piped)) deny(NO_SQL);
   }
 
-  // Env files: not read, written or loaded. (Listing the pattern in .gitignore is fine.)
-  if (!/\.gitignore\b/.test(bare) && !/^(grep|rg)\b.*\s(app|lib|scripts|docs|components)\b/.test(bare) &&
-      /(^|[\s/=<>(])\.env(\*|\.(?!example(?![\w.*]))[\w.*]+)?(?=$|[\s;|&<>)])/.test(bare)) {
-    deny("Env files hold secrets and are not read, written or loaded from a session. Read .env.example for the names; values stay in Vercel.");
+  // Env files. A search pattern and the text an echo prints are words; every
+  // other argument that names an env file is a file.
+  {
+    let files = args;
+    if (name === "grep" || name === "rg" || name === "ag") {
+      // Drop the search pattern and keep everything else: the files searched,
+      // and the value of a flag such as -g '.env*', which names files too.
+      const PATTERN_FLAG = /^(-[a-zA-Z]*e|--regexp)$/;
+      const VALUE_FLAG = /^(-[gfABCmtT]|--glob|--iglob|--file|--type|--type-not|--include|--exclude|--exclude-dir|--max-count|--context)$/;
+      const explicit = files.some((a) => PATTERN_FLAG.test(a.text));
+      const first = files.findIndex((a, j) => !a.text.startsWith("-") && !VALUE_FLAG.test(files[j - 1]?.text ?? ""));
+      files = files.filter((a, j) => (explicit ? !PATTERN_FLAG.test(files[j - 1]?.text ?? "") : j !== first));
+    } else if (name === "echo" || name === "printf") files = [];
+    if (files.some(isEnvFile)) deny(NO_ENV);
   }
 
   // Recursive deletes.
-  const at = words.findIndex((w, i) => /^\\?(.*\/)?rm$/.test(w) && !NOT_THE_RM_COMMAND.has(words[i - 1]));
-  if (at !== -1) {
-    const args = words.slice(at + 1);
-    if (args.some((a) => a === "--recursive" || /^-[a-zA-Z]*[rR][a-zA-Z]*$/.test(a))) {
-      // Fed by xargs, the targets are whatever the pipe produces: unknowable here.
-      if (words.slice(0, at).includes("xargs")) {
-        deny("A recursive delete fed by xargs removes whatever the pipe produces. List the paths, then remove them by name.");
-      }
-      const dashdash = args.indexOf("--");
-      const targets = dashdash === -1 ? args.filter((a) => !a.startsWith("-")) : args.slice(dashdash + 1);
-      if (targets.some(wipes)) deny(WIPE);
+  const recursive = (list) => list.some((a) => !a.quoted && (a.text === "--recursive" || /^-[a-zA-Z]*[rR][a-zA-Z]*$/.test(a.text)));
+  const targetsOf = (list) => {
+    const dd = list.findIndex((a) => a.text === "--");
+    return (dd === -1 ? list.filter((a) => !a.text.startsWith("-")) : list.slice(dd + 1)).map((a) => a.text);
+  };
+  if (name === "rm" && recursive(args) && targetsOf(args).some(wipes)) deny(WIPE);
+
+  if (name === "xargs") {
+    let i = 0;
+    let placeholder = "";
+    while (i < args.length && args[i].text.startsWith("-")) {
+      const f = args[i].text;
+      if (/^-I/.test(f)) placeholder = f.length > 2 ? f.slice(2) : args[i + 1]?.text ?? "{}";
+      i += /^-[IiLnPsEd]$/.test(f) ? 2 : 1;
     }
+    const inner = args.slice(i);
+    if (nameOf(inner[0]) === "rm" && recursive(inner.slice(1))) {
+      const named = targetsOf(inner.slice(1));
+      // Safe only when every target is a named place with the piped name inside it.
+      const anchored = placeholder && named.length && named.every((t) => t.includes(placeholder) && !wipes(t.split(placeholder).join("x")) && !wipes(t.split(placeholder)[0] || "."));
+      if (!anchored) deny(UNKNOWN_TARGETS);
+    } else if (inner.length) judge({ words: inner, stdin: "" });
   }
-  // find <the project> -delete with nothing narrowing it down.
-  if (/^find\b/.test(bare) && /\s-delete\b/.test(bare) && wipes(words[1] ?? ".") &&
-      !/\s-(i?name|i?path|i?regex|type|newer|mtime|mmin|size|empty)\b/.test(bare)) deny(WIPE);
+
+  // find that deletes, or runs rm, across the project with nothing narrowing it.
+  if (name === "find") {
+    let i = 0;
+    while (i < args.length && /^-[HLPDO]/.test(args[i].text)) i += 1; // find's own leading options
+    const roots = [];
+    while (i < args.length && !/^[-(!]/.test(args[i].text)) roots.push(args[i++].text);
+    if (roots.length === 0) roots.push(".");
+    const expr = args.slice(i).map((a) => a.text);
+    const execAt = expr.findIndex((t) => /^-(exec|execdir|ok|okdir)$/.test(t));
+    const deletes = expr.includes("-delete") || (execAt !== -1 && /^(.*\/)?rm$/.test(expr[execAt + 1] ?? ""));
+    const narrowed = expr.some((t) => /^-(i?name|i?path|i?wholename|i?regex|newer|mtime|mmin|size|empty)$/.test(t));
+    if (deletes && !narrowed && roots.some(wipes)) deny(WIPE);
+  }
+
+  // Does this command run the ship script for real?
+  {
+    let scriptArgs = null;
+    if (name === "ship.sh") scriptArgs = texts;
+    else if (SHELLS.has(name) && !flags.some((f) => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(f))) {
+      // a script file named as an argument; text given to -c was judged above
+      const at = flags.some((f) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(f)) ? -1 : args.findIndex((a) => !/\s/.test(a.text) && nameOf(a) === "ship.sh");
+      if (at !== -1) scriptArgs = texts.slice(at + 1);
+    } else if (["npm", "pnpm", "yarn", "bun"].includes(name)) {
+      // The script is the first plain word after "run". For npm, only what
+      // follows a bare -- reaches the script: `npm run ship --check-only`
+      // gives the flag to npm, and the script ships.
+      const run = texts.findIndex((t) => t === "run" || t === "run-script");
+      const start = run !== -1 ? run + 1 : name === "npm" ? -1 : 0;
+      const at = start === -1 ? -1 : texts.findIndex((t, j) => j >= start && !t.startsWith("-"));
+      if (at !== -1 && texts[at] === "ship") {
+        const after = texts.slice(at + 1);
+        const dd = after.indexOf("--");
+        scriptArgs = name === "npm" ? (dd === -1 ? [] : after.slice(dd + 1)) : after.filter((t) => t !== "--");
+      }
+    } else if (name === "node") {
+      const run = texts.indexOf("--run");
+      if (run !== -1 && texts[run + 1] === "ship") scriptArgs = texts.slice(run + 2).filter((t, j) => !(j === 0 && t === "--"));
+    }
+    if (scriptArgs && !(scriptArgs.length === 1 && scriptArgs[0] === "--check-only")) wouldShip = true;
+  }
+}
+
+// A command too strange to read is refused, never waved through.
+try {
+  split(cmd).forEach(judge);
+} catch {
+  deny("guard-bash could not make sense of this command, so it refused it. Write it more simply.");
 }
 
 // Preview-first: going live is the owner's call, every time.
-// Each part of a compound command is judged alone, and only the exact
-// read-only form is exempt: anything else that reaches the ship script ships.
-// Only the exact read-only form is exempt: anything else that reaches the ship
-// script ships, however it is invoked.
-const CHECK_ONLY = /^(npm\s+run(-script)?\s+ship\s+--\s+--check-only|(bash\s+)?(\.\/)?scripts\/ship\.sh\s+--check-only)$/;
-const SHIPS = /^((npm|pnpm|yarn|node|bash|sh)\b.*\bship(\.sh)?(\s|$|[)}])|(\.\/)?(scripts\/)?ship\.sh(\s|$|[)}]))/;
-const ships = cmd
-  .replace(/\\\n/g, " ")
-  .split(/&&|\|\||[;|\n]/)
-  .map(unwrap)
-  .some((part) => SHIPS.test(part) && !CHECK_ONLY.test(part));
-if (ships) {
+if (wouldShip) {
   let status = "";
   try {
-    status = readFileSync(path.join(process.env.CLAUDE_PROJECT_DIR || process.cwd(), "docs", "status.md"), "utf8");
+    status = readFileSync(path.join(projectDir, "docs", "status.md"), "utf8");
   } catch {}
   if (/^Shipping mode:\s*preview first/im.test(status)) {
     decide("ask", "This project ships preview first. Approve only if you have looked at the preview and want this on the live site.");
