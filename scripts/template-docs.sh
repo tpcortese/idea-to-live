@@ -11,8 +11,9 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 TEMPLATE_REPO="${TEMPLATE_REPO:-tpcortese/idea-to-live}"
-slug=$(git remote get-url origin 2>/dev/null | sed -E 's#(\.git)?/*$##; s#^.*[:/]([^/]+/[^/]+)$#\1#')
-[ "$slug" = "$TEMPLATE_REPO" ] || exit 0
+# GitHub ignores case in owner and repository names, so this comparison does too.
+slug=$({ git remote get-url origin 2>/dev/null || true; } | sed -E 's#(\.git)?/*$##; s#^.*[:/]([^/]+/[^/]+)$#\1#' | tr '[:upper:]' '[:lower:]')
+[ -n "$slug" ] && [ "$slug" = "$(echo "$TEMPLATE_REPO" | tr '[:upper:]' '[:lower:]')" ] || exit 0
 [ "${TEMPLATE_DOCS_CHANGE:-}" = "1" ] && exit 0
 
 changed=$(git diff --name-only origin/main...HEAD -- docs/status.md docs/lessons.md docs/vision.md docs/architecture.md docs/slices \

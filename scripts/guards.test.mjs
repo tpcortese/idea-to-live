@@ -784,3 +784,55 @@ test("template docs: TEMPLATE_DOCS_CHANGE=1 lets an intended change to the start
   assert.equal(templateGate({ "docs/status.md": "x\n" }, { env: { TEMPLATE_DOCS_CHANGE: "1" } }).status, 0);
   assert.equal(templateGate({ "docs/status.md": "x\n" }, { env: { TEMPLATE_DOCS_CHANGE: "yes" } }).status, 1);
 });
+
+// The template is recognised by its real address, in any spelling GitHub accepts.
+test("template docs: the template's address is recognised however it is written", () => {
+  const spellings = [
+    "https://github.com/tpcortese/idea-to-live",
+    "https://github.com/tpcortese/idea-to-live.git",
+    "https://github.com/tpcortese/idea-to-live/",
+    "git@github.com:tpcortese/idea-to-live.git",
+    "ssh://git@github.com/tpcortese/idea-to-live.git",
+    "http://local_proxy@127.0.0.1:1/git/tpcortese/idea-to-live",
+    "https://github.com/TPCortese/Idea-To-Live.git",
+  ];
+  const others = ["https://github.com/alice/idea-to-live", "https://github.com/tpcortese/idea-to-live-2", "https://github.com/tpcortese/my-app"];
+  for (const [urls, expected] of [[spellings, 1], [others, 0]]) {
+    for (const url of urls) {
+      const r = branchRepo();
+      r.write("docs/status.md", "changed\n");
+      r.git("remote", "set-url", "origin", url);
+      const env = { ...process.env, TEMPLATE_DOCS_CHANGE: "" };
+      delete env.TEMPLATE_REPO;
+      assert.equal(spawnSync("bash", [join(repo, "scripts", "template-docs.sh")], { cwd: r.dir, encoding: "utf8", env }).status, expected, url);
+      r.done();
+    }
+  }
+});
+test("template docs: a repository with no origin is allowed, quietly", () => {
+  const r = branchRepo();
+  r.write("docs/status.md", "changed\n");
+  r.git("remote", "remove", "origin");
+  const out = spawnSync("bash", [join(repo, "scripts", "template-docs.sh")], { cwd: r.dir, encoding: "utf8", env: { ...process.env, TEMPLATE_REPO: "" } });
+  r.done();
+  assert.equal(out.status, 0, out.stderr);
+});
+test("session start: the template is told it is the template, and is not sent to the vision skill", () => {
+  const hookRun = (url) => {
+    const r = branchRepo();
+    r.git("remote", "set-url", "origin", url);
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: r.dir };
+    delete env.TEMPLATE_REPO;
+    const out = spawnSync("bash", [join(repo, ".claude", "hooks", "session-start.sh")], { cwd: r.dir, encoding: "utf8", env, timeout: 60000 });
+    r.done();
+    return out;
+  };
+  const template = hookRun("file:///nonexistent/tpcortese/idea-to-live.git");
+  assert.equal(template.status, 0);
+  assert.match(template.stdout, /THIS IS THE TEMPLATE ITSELF/);
+  assert.doesNotMatch(template.stdout, /load the 'vision' skill/);
+  const project = hookRun("file:///nonexistent/alice/my-app.git");
+  assert.equal(project.status, 0);
+  assert.doesNotMatch(project.stdout, /TEMPLATE/);
+  assert.match(project.stdout, /load the 'vision' skill/);
+});

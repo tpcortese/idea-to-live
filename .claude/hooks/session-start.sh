@@ -24,13 +24,18 @@ if git fetch -q origin '+refs/heads/*:refs/remotes/origin/*' 2>/dev/null; then
 fi
 
 # The template repository itself: a session here maintains the kit, not an app.
-slug=$(git remote get-url origin 2>/dev/null | sed -E 's#(\.git)?/*$##; s#^.*[:/]([^/]+/[^/]+)$#\1#')
-if [ "$slug" = "${TEMPLATE_REPO:-tpcortese/idea-to-live}" ]; then
+# GitHub ignores case in owner and repository names, so this comparison does too.
+slug=$({ git remote get-url origin 2>/dev/null || true; } | sed -E 's#(\.git)?/*$##; s#^.*[:/]([^/]+/[^/]+)$#\1#' | tr '[:upper:]' '[:lower:]')
+template=$(echo "${TEMPLATE_REPO:-tpcortese/idea-to-live}" | tr '[:upper:]' '[:lower:]')
+if [ -n "$slug" ] && [ "$slug" = "$template" ]; then
   echo "THIS IS THE TEMPLATE ITSELF ($slug), not a project made from it. Work here changes the kit every new project starts from."
   echo "docs/status.md, docs/lessons.md, docs/slices/ (except README.md), docs/vision.md and docs/architecture.md are a new user's project record: leave them as they are. Do not write a slice file, a Shipped row or a parking-lot entry for kit work; keep maintenance notes in the maintainer's backlog outside the repo. 'npm run ship' refuses changes to those files here."
+  is_template=1
 fi
 
-if [ ! -f docs/vision.md ]; then
+if [ -n "${is_template:-}" ]; then
+  : # the template has no vision of its own; "let's begin" belongs to projects made from it
+elif [ ! -f docs/vision.md ]; then
   echo "This project has no vision on this branch yet. If no unshipped branch above holds one, load the 'vision' skill when the owner says 'let's begin'."
 else
   echo "=== docs/status.md ==="
