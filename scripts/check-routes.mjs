@@ -17,8 +17,9 @@ import { join, relative } from "node:path";
 
 const root = process.cwd();
 const METHODS = "GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS";
-// The auth provider's own catch-all handler is its sign-in surface.
-const EXEMPT = [/^app\/api\/auth\//];
+// Only the auth provider's own catch-all handler is exempt. Any other route
+// under app/api/auth (a custom sign-in or sign-up endpoint) says `// public:`.
+const EXEMPT = [/^app\/api\/auth\/\[\.\.\.[A-Za-z]+\]\/route\.(ts|js)$/];
 
 function* walk(dir) {
   if (!existsSync(dir)) return;

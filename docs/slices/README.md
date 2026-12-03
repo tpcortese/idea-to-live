@@ -49,5 +49,5 @@ behind it could build from it.
 YYYY-MM-DD · contrarian-reviewer · verdict · what changed because of it
 YYYY-MM-DD · security-reviewer (plan) · verdict · what changed because of it
 YYYY-MM-DD · verifier · verdict
-YYYY-MM-DD · security-reviewer (diff) · verdict · what was fixed, what was not and why
+YYYY-MM-DD · security-reviewer (diff) @ <commit it read> · verdict · what was fixed, what was not and why
 ```

@@ -60,7 +60,7 @@ if (/^db\/migrations\/.+\.sql$/.test(rel)) {
     .replace(/--.*$/gm, "")
     .replace(/\/\*[\s\S]*?\*\//g, "");
   const destructive = text.match(
-    /\b(drop\s+(table|column|schema|database|index|constraint)|truncate\b|delete\s+from\b|alter\s+table\s+\S+\s+drop\b|alter\s+column\s+\S+\s+(set\s+data\s+)?type\b)/i,
+    /\b(drop\s+(table|column|schema|database|index|constraint)|truncate\b|delete\s+from\b|alter\s+table\s+\S+\s+drop\b|alter\s+(column\s+)?"?\w+"?\s+(set\s+data\s+)?type\b)/i,
   );
   if (destructive) {
     decide(
