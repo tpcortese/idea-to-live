@@ -8,7 +8,13 @@
 // one word of text, never a command. Each command is then judged by its name
 // (without its folder) and its arguments, after wrappers such as sudo, env,
 // time and timeout are taken off. Text handed to `bash -c`, `eval`, `$( )`,
-// backticks or a heredoc feeding a shell is read as a command line of its own.
+// backticks, a heredoc feeding a shell, or echo/printf/cat piped into a shell
+// is read as a command line of its own. A shell that reads a pipe straight
+// from cat of a file, another program, a group, or printf formats and escapes
+// is refused, since that text cannot be read here. Text that reaches a shell
+// by other routes is not followed: `$( )` inside the text given to -c or eval,
+// <( ) and >( ), source, a shell later inside a group after the pipe, or
+// xargs running a shell.
 //
 // What this promises: the plain form of each dangerous command is stopped,
 // written bare, with a path, behind a wrapper, inside `bash -c`, in a subshell,
@@ -86,7 +92,9 @@ function lex(source, from, untilParen) {
       finished.pipedFrom = pipeNext;
       commands.push(finished);
     }
-    pipeNext = piped && finished.words.length ? finished : null;
+    // A pipe from something with no words of its own, such as `( ... ) |`,
+    // feeds text this reader cannot see: it is marked as such, not dropped.
+    pipeNext = piped ? (finished.words.length ? finished : { words: [], stdin: "" }) : null;
     current = { words: [], stdin: "", pipedFrom: null };
     redirectNext = false;
     hereStringNext = false;
@@ -164,10 +172,14 @@ function lex(source, from, untilParen) {
       // a redirect: an fd number or & just before it is part of the operator
       if (cur && /^(\d+|&)$/.test(cur.text) && !cur.quoted) cur = null;
       else endWord();
-      if (c === ">" && next === ">") i += 1;
+      if (c === ">" && (next === ">" || next === "|")) i += 1; // >> appends; >| overwrites
       if (source[i + 1] === "&") {
         i += 1;
-        while (/[\d-]/.test(source[i + 1] ?? "")) i += 1; // 2>&1 names no file
+        // >&2, 2>&1 and >&- copy or close a stream and name no file; `>& file`
+        // sends both streams to that file, the same as `&> file`.
+        const dup = source.slice(i + 1).match(/^\s*(\d+|-)(?=$|[\s;&|()<>])/);
+        if (dup) i += dup[0].length;
+        else redirectNext = true;
       } else if (source[i + 1] === "(") {
         i = substitution(i + 2); // process substitution: <( ... ) and >( ... )
       } else redirectNext = true;
@@ -195,7 +207,9 @@ function lex(source, from, untilParen) {
     } else if (c === ";" || c === "|" || c === "&" || c === "(" || c === ")") {
       if (c === "&" && next === ">") { startWord().text += "&"; continue; } // &> is a redirect
       const pipe = c === "|" && next !== "|";
+      const feeding = pipeNext;
       endCommand(pipe);
+      if (c === "(" && !pipe) pipeNext = feeding; // `echo x | (bash)` still reads the pipe
       if ((c === "&" && next === "&") || (c === "|" && (next === "|" || next === "&"))) i += 1;
     } else if (/\s/.test(c)) {
       endWord();
@@ -223,7 +237,7 @@ function unwrap(words) {
     const n = nameOf(w[0]);
     if (KEYWORDS.has(w[0].text) && !w[0].quoted) w = w.slice(1);
     else if (/^\w+=/.test(w[0].text) && !w[0].quoted) w = w.slice(1);
-    else if (["sudo", "command", "exec", "time", "nohup", "env", "npx", "nice", "stdbuf"].includes(n)) {
+    else if (["sudo", "command", "builtin", "exec", "time", "nohup", "env", "npx", "nice", "stdbuf"].includes(n)) {
       let i = 1;
       while (i < w.length) {
         if (n === "sudo" && /^-[ugUhp]$/.test(w[i].text)) i += 2;
@@ -280,6 +294,62 @@ const currentBranch = () => {
   }
 };
 
+// How a shell reads its arguments: whether it was given -c (then `end` is the
+// index of the command text), and whether it runs its standard input as a
+// script. It does unless given -c or a script file. With -s, the words after
+// the options are the script's arguments: `bash -s -- -c x <<EOF` runs the
+// heredoc, and `-c` there is only $1. Each o or O in an option group takes
+// the next word as its value, wherever it sits: `bash -euo pipefail`,
+// `bash -oe pipefail -c '...'`.
+function shellArgs(args) {
+  let i = 0;
+  let c = false;
+  let s = false;
+  while (i < args.length) {
+    const t = args[i].text;
+    if (t === "--" || t === "-") { i += 1; break; }
+    if (/^--(rcfile|init-file)$/.test(t)) { i += 2; continue; }
+    if (/^--[\w-]+$/.test(t)) { i += 1; continue; }
+    const m = t.match(/^([-+])([a-zA-Z]+)$/);
+    if (!m) break;
+    if (m[1] === "-" && m[2].includes("c")) c = true;
+    if (m[1] === "-" && m[2].includes("s")) s = true;
+    i += 1 + (m[2].match(/[oO]/g)?.length ?? 0);
+  }
+  const first = args[i]?.text;
+  const fromStdin = !c && (s || first === undefined || /^\/(dev\/stdin|dev\/fd\/0|proc\/self\/fd\/0)$/.test(first));
+  return { c, end: i, fromStdin };
+}
+
+// The text a command reads from a pipe. `seen` is true only when that text is
+// written on this line in a form read here for certain: what echo or printf
+// prints, or the heredoc or here-string fed to cat. A file cat names, another
+// program's output, and printf formats or escapes other than \n are unseen;
+// `texts` then holds the best reading there is.
+function pipedText(command) {
+  const from = command.pipedFrom;
+  if (!from) return { texts: [], seen: true };
+  const fed = unwrap(from.words);
+  const n = nameOf(fed[0]);
+  let args = fed.slice(1);
+  if (n === "cat") {
+    const seen = Boolean(from.stdin) && args.every((a) => a.text.startsWith("-"));
+    return { texts: [args.map((a) => a.text).join(" ") + "\n" + from.stdin], seen };
+  }
+  if (n !== "echo" && n !== "printf") return { texts: [], seen: false };
+  // echo's options count quoted or not; printf's `--` ends its options
+  while (n === "echo" && args.length && /^-[neE]+$/.test(args[0].text)) args = args.slice(1);
+  if (n === "printf" && args[0]?.text === "--") args = args.slice(1);
+  const raw = args.map((a) => a.text).join(" ");
+  const lines = raw.replace(/\\n/g, "\n");
+  // Both readings are judged: bash's echo prints \n as it is, printf and
+  // other shells' echo turn it into a line break.
+  const texts = lines === raw ? [raw] : [raw, lines];
+  return { texts, seen: !/\\[^n]/.test(raw) && !(n === "printf" && raw.includes("%")) };
+}
+
+const UNSEEN = "A shell is being fed commands this guard cannot read: from a file, another program, or printf formats and escapes. Write the commands out directly, or run a script file by name.";
+
 const DESTRUCTIVE_SQL = /\b(drop\s+(table|database|schema|view|materialized\s+view|type|index|sequence)\b|truncate\b)/i;
 const destroysRows = (sql) =>
   DESTRUCTIVE_SQL.test(sql) || sql.split(";").some((s) => /^\s*delete\s+from\b/i.test(s) && !/\bwhere\b/i.test(s));
@@ -300,9 +370,16 @@ function judge(command) {
 
   // Text handed to a shell is a command line of its own.
   if (SHELLS.has(name)) {
-    const c = args.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a.text));
-    if (c !== -1 && args[c + 1]) split(args[c + 1].text).forEach(judge);
-    if (command.stdin && c === -1 && !args.some((a) => !a.text.startsWith("-"))) split(command.stdin).forEach(judge);
+    const sh = shellArgs(args);
+    if (sh.c && args[sh.end]) split(args[sh.end].text).forEach(judge);
+    if (sh.fromStdin) {
+      if (command.stdin) split(command.stdin).forEach(judge);
+      if (command.pipedFrom) {
+        const piped = pipedText(command);
+        if (!piped.seen) deny(UNSEEN);
+        piped.texts.forEach((t) => split(t).forEach(judge));
+      }
+    }
   }
   if (name === "eval") split(texts.join(" ")).forEach(judge);
 
@@ -345,8 +422,7 @@ function judge(command) {
   // Destructive SQL, where a database client is being run (directly, or
   // through something like `docker exec db psql`).
   if (w.some((x) => ["psql", "pg_restore", "pgcli", "neonctl", "neon"].includes(nameOf(x)))) {
-    const fed = command.pipedFrom ? unwrap(command.pipedFrom.words) : [];
-    const piped = ["echo", "printf", "cat"].includes(nameOf(fed[0])) ? fed.slice(1).map((a) => a.text).join(" ") + " " + command.pipedFrom.stdin : "";
+    const piped = pipedText(command).texts.join("\n");
     if (args.some((a) => destroysRows(a.text)) || destroysRows(command.stdin) || destroysRows(piped)) deny(NO_SQL);
   }
 
@@ -375,18 +451,43 @@ function judge(command) {
   if (name === "rm" && recursive(args) && targetsOf(args).some(wipes)) deny(WIPE);
 
   if (name === "xargs") {
+    // xargs's own options, then the command it runs. -I, -a, -d, -E, -L, -n,
+    // -P and -s take a value, attached or as the next word, also at the end of
+    // a group such as -0I. -i, -e and -l take one only attached; -i and
+    // --replace with none mean {}.
     let i = 0;
     let placeholder = "";
-    while (i < args.length && args[i].text.startsWith("-")) {
+    while (i < args.length && args[i].text.startsWith("-") && args[i].text !== "-") {
       const f = args[i].text;
-      if (/^-I/.test(f)) placeholder = f.length > 2 ? f.slice(2) : args[i + 1]?.text ?? "{}";
-      i += /^-[IiLnPsEd]$/.test(f) ? 2 : 1;
+      i += 1;
+      if (f === "--") break;
+      if (f.startsWith("--")) {
+        const eq = f.indexOf("=");
+        const opt = eq === -1 ? f : f.slice(0, eq);
+        if (opt === "--replace") placeholder = eq === -1 ? "{}" : f.slice(eq + 1);
+        else if (eq === -1 && /^--(arg-file|delimiter|max-args|max-procs|max-chars|process-slot-var)$/.test(opt)) i += 1;
+        continue;
+      }
+      for (let k = 1; k < f.length; k += 1) {
+        const rest = f.slice(k + 1);
+        if ("ILnPsEda".includes(f[k])) {
+          const value = rest || (args[i++]?.text ?? "");
+          if (f[k] === "I") placeholder = value;
+          break;
+        }
+        if ("iel".includes(f[k])) {
+          if (f[k] === "i") placeholder = rest || "{}";
+          break;
+        }
+      }
     }
     const inner = args.slice(i);
     if (nameOf(inner[0]) === "rm" && recursive(inner.slice(1))) {
       const named = targetsOf(inner.slice(1));
       // Safe only when every target is a named place with the piped name inside it.
-      const anchored = placeholder && named.length && named.every((t) => t.includes(placeholder) && !wipes(t.split(placeholder).join("x")) && !wipes(t.split(placeholder)[0] || "."));
+      // Items written on this line are read too: `echo ../.. | xargs -i rm -rf .next/{}` climbs out.
+      const climbs = pipedText(command).texts.some((t) => t.includes(".."));
+      const anchored = !climbs && placeholder && named.length && named.every((t) => t.includes(placeholder) && !wipes(t.split(placeholder).join("x")) && !wipes(t.split(placeholder)[0] || "."));
       if (!anchored) deny(UNKNOWN_TARGETS);
     } else if (inner.length) judge({ words: inner, stdin: "" });
   }

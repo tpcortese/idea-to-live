@@ -19,6 +19,8 @@ Nothing started. Say "let's begin".
 
 Ideas that are good and not for the current slice. Nothing here is lost.
 
+- **Command guard: routes it does not follow** (2026-12-03, from the security review of the Bugbot fixes on PR #7). `.claude/hooks/guard-bash.mjs` reads text piped or heredoc'd straight into a shell, and refuses a shell fed a pipe it cannot read. It does not follow these, none of which an ordinary command uses: `$( )` inside `bash -c` or `eval` text; `<( )`, `>( )` and `source`/`.`; a shell later inside a group after a pipe (`| (cd x; bash)`); `xargs bash -c`; `sudo -s`/`su` reading stdin; `$'...'` quoting; `bash +c '...'`, which bash runs like `-c`; dash's `sh -cs`, which reads stdin after the `-c` text; `/dev/./stdin`; abbreviated xargs long options and wrappers inside xargs (`xargs sudo rm -rf`); wrappers' long options (`timeout --kill-after`); ksh and busybox sh. Each is a small rule; together they are a shell parser. Decide whether any is worth a slice; the header already says the guard is a seatbelt, not a sandbox.
+
 ## Shipped
 
 | # | Slice | Date | What a person can do now |
