@@ -33,7 +33,7 @@ live on the internet                             ── owner opens it and react
 | Reviewer | Runs | Asks |
 |---|---|---|
 | `contrarian-reviewer` | once on the vision; once on each slice file, the ask and the plan together, before it is built; on a diff that grew past its slice | Would building this, this way, be a mistake? |
-| `verifier` | on every slice, after the build, before ship | Is it actually done? |
+| `verifier` | on every slice, after the build, before ship | Is it actually done, and can I break it? |
 | `security-reviewer` | when a slice touches data, accounts, keys, money or outside input: on the plan before the build, and on the diff after it; and in full before the owner shares the link widely | Could someone misuse this? |
 
 One round each. If Claude and a reviewer still disagree after Claude's fixes, the disagreement goes to the owner in one sentence and the owner decides.
@@ -78,6 +78,8 @@ Advice can be forgotten. The rules that matter most are held by code that runs e
 | In preview-first mode, going live waits for the owner's yes | a hook that asks |
 | A change to data or access code ships with a security review on record | `npm run ship` |
 | The guards themselves work | `scripts/guards.test.mjs`, run by `npm run check` |
+
+The two hooks read commands and file edits as text. They stop the plain mistake every time; they are a seatbelt, and a shell can always spell a command some way a pattern does not expect. What contains the damage is that sessions run on a throwaway cloud machine and the project lives in GitHub, where every commit can be restored.
 
 Everything else in this document is practice: the reviewers, the slice size, the gates in conversation. Claude follows it because `CLAUDE.md` and the skills say to, and the owner can always ask "did the reviewers run?".
 
