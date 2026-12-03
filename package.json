@@ -1,0 +1,33 @@
+{
+  "name": "idea-to-live",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"lib/**/*.test.ts\" \"app/**/*.test.ts\"",
+    "check:tokens": "node scripts/check-tokens.mjs",
+    "check:routes": "node scripts/check-routes.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run check:tokens && npm run check:routes && npm run check:secrets",
+    "ship": "bash scripts/ship.sh"
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}
