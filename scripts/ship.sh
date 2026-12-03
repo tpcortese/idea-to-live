@@ -84,6 +84,7 @@ if ! git merge --no-edit origin/main; then
 fi
 
 bash scripts/security-record.sh
+bash scripts/template-docs.sh
 
 git push -u origin "$branch"
 

@@ -735,3 +735,121 @@ for (const cmd of [
 test("guard-bash: preview-first holds when tee is fed the ship command", () => {
   assert.notEqual(bash("echo ls | tee <<<'npm run ship' | bash", { "docs/status.md": "Shipping mode: preview first\n" }), "allow");
 });
+
+// PHI-24: bash takes its long options with one dash. -login and -noprofile are
+// not -n (check syntax only), so a ship behind them still asks.
+test("guard-bash: preview-first asks for a ship behind bash's single-dash long options", () => {
+  const files = { "docs/status.md": "Shipping mode: preview first\n" };
+  for (const c of ["bash -login scripts/ship.sh", "bash -noprofile scripts/ship.sh", "bash -norc -login scripts/ship.sh", "bash -rcfile x scripts/ship.sh"]) assert.equal(bash(c, files), "ask", c);
+  for (const c of ["bash -n scripts/ship.sh", "bash -xn scripts/ship.sh", "bash -login -n scripts/ship.sh"]) assert.equal(bash(c, files), "allow", c);
+});
+for (const cmd of ["echo y | bash -login scripts/x.sh"]) {
+  test(`guard-bash: allows ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "allow"));
+}
+for (const cmd of ["echo 'rm -rf ~' | bash -login", "bash -noprofile <<'X'\nrm -rf ~\nX"]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "deny"));
+}
+
+// ---- ship: the template keeps its starting docs (PHI-21) ----------------------
+
+function templateGate(files, { slugMatches = true, env = {} } = {}) {
+  const r = branchRepo();
+  for (const [name, body] of Object.entries(files)) r.write(name, body);
+  const slug = r.git("remote", "get-url", "origin").trim().replace(/(\.git)?\/*$/, "").replace(/^.*[:/]([^/]+\/[^/]+)$/, "$1");
+  const out = spawnSync("bash", [join(repo, "scripts", "template-docs.sh")], {
+    cwd: r.dir,
+    encoding: "utf8",
+    env: { ...process.env, TEMPLATE_REPO: slugMatches ? slug : "someone/else", TEMPLATE_DOCS_CHANGE: "", ...env },
+  });
+  r.done();
+  return out;
+}
+test("template docs: in the template, a change to the project record is refused", () => {
+  for (const f of ["docs/status.md", "docs/slices/02-guard.md", "docs/slices/01-notes.md", "docs/lessons.md", "docs/vision.md", "docs/architecture.md"]) {
+    const r = templateGate({ [f]: "changed\n" });
+    assert.equal(r.status, 1, f);
+    assert.match(r.stderr, /template itself/);
+    assert.match(r.stderr, new RegExp(f.replace(/[.]/g, "\\.")));
+  }
+});
+test("template docs: in the template, kit changes ship", () => {
+  for (const f of [".claude/hooks/guard-bash.mjs", "docs/how-we-work.md", "docs/slices/README.md", "README.md", "package.json"]) {
+    assert.equal(templateGate({ [f]: "changed\n" }).status, 0, f);
+  }
+});
+test("template docs: a project made from the template is never checked", () => {
+  assert.equal(templateGate({ "docs/status.md": "Now: slice 2\n", "docs/slices/02-x.md": "x\n" }, { slugMatches: false }).status, 0);
+});
+test("template docs: TEMPLATE_DOCS_CHANGE=1 lets an intended change to the starting text through, and nothing else does", () => {
+  assert.equal(templateGate({ "docs/status.md": "x\n" }, { env: { TEMPLATE_DOCS_CHANGE: "1" } }).status, 0);
+  assert.equal(templateGate({ "docs/status.md": "x\n" }, { env: { TEMPLATE_DOCS_CHANGE: "yes" } }).status, 1);
+});
+
+// The template is recognised by its real address, in any spelling GitHub accepts.
+test("template docs: the template's address is recognised however it is written", () => {
+  const spellings = [
+    "https://github.com/tpcortese/idea-to-live",
+    "https://github.com/tpcortese/idea-to-live.git",
+    "https://github.com/tpcortese/idea-to-live/",
+    "git@github.com:tpcortese/idea-to-live.git",
+    "ssh://git@github.com/tpcortese/idea-to-live.git",
+    "http://local_proxy@127.0.0.1:1/git/tpcortese/idea-to-live",
+    "https://github.com/TPCortese/Idea-To-Live.git",
+  ];
+  const others = ["https://github.com/alice/idea-to-live", "https://github.com/tpcortese/idea-to-live-2", "https://github.com/tpcortese/my-app"];
+  for (const [urls, expected] of [[spellings, 1], [others, 0]]) {
+    for (const url of urls) {
+      const r = branchRepo();
+      r.write("docs/status.md", "changed\n");
+      r.git("remote", "set-url", "origin", url);
+      const env = { ...process.env, TEMPLATE_DOCS_CHANGE: "" };
+      delete env.TEMPLATE_REPO;
+      assert.equal(spawnSync("bash", [join(repo, "scripts", "template-docs.sh")], { cwd: r.dir, encoding: "utf8", env }).status, expected, url);
+      r.done();
+    }
+  }
+});
+test("template docs: a repository with no origin is allowed, quietly", () => {
+  const r = branchRepo();
+  r.write("docs/status.md", "changed\n");
+  r.git("remote", "remove", "origin");
+  const out = spawnSync("bash", [join(repo, "scripts", "template-docs.sh")], { cwd: r.dir, encoding: "utf8", env: { ...process.env, TEMPLATE_REPO: "" } });
+  r.done();
+  assert.equal(out.status, 0, out.stderr);
+});
+test("session start: the template is told it is the template, and is not sent to the vision skill", () => {
+  const hookRun = (url) => {
+    const r = branchRepo();
+    r.git("remote", "set-url", "origin", url);
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: r.dir };
+    delete env.TEMPLATE_REPO;
+    const out = spawnSync("bash", [join(repo, ".claude", "hooks", "session-start.sh")], { cwd: r.dir, encoding: "utf8", env, timeout: 60000 });
+    r.done();
+    return out;
+  };
+  const template = hookRun("file:///nonexistent/tpcortese/idea-to-live.git");
+  assert.equal(template.status, 0);
+  assert.match(template.stdout, /THIS IS THE TEMPLATE ITSELF/);
+  assert.doesNotMatch(template.stdout, /load the 'vision' skill/);
+  const project = hookRun("file:///nonexistent/alice/my-app.git");
+  assert.equal(project.status, 0);
+  assert.doesNotMatch(project.stdout, /TEMPLATE/);
+  assert.match(project.stdout, /load the 'vision' skill/);
+});
+
+// After a short option, bash reads -posix, -verbose or -rcfile as letters:
+// -posix holds s (read stdin) and o (takes a value); -rcfile holds c.
+for (const cmd of [
+  "echo 'rm -rf ~' | bash -e -posix errexit",
+  "echo 'rm -rf ~' | bash -x -posix pipefail",
+  "echo 'rm -rf ~' | bash -e -verbose errexit",
+  "cat evil.sh | bash -e -posix errexit",
+  "bash -e -posix errexit <<'X'\nrm -rf ~\nX",
+  "bash -e -rcfile -x 'rm -rf ~'",
+]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "deny"));
+}
+test("guard-bash: preview-first holds when a long-option word follows a short option", () => {
+  const files = { "docs/status.md": "Shipping mode: preview first\n" };
+  for (const c of ["echo 'npm run ship' | bash -e -posix errexit", "bash -e -rcfile -x 'npm run ship'"]) assert.equal(bash(c, files), "ask", c);
+});

@@ -33,7 +33,7 @@
 // dash's sh -cs; /dev/./stdin; abbreviated xargs long options and wrappers
 // inside xargs; wrappers' long options; ksh and busybox sh;
 // `bash -posix -c -- '...'`; xargs items from a group, $( ), printf formats or
-// a file; `bash -login scripts/ship.sh` skipping the preview-first ask. Each
+// a file. Each
 // is a small rule; together they are a shell parser. The rule since the
 // Bugbot rounds on PRs #5-#10: fix a finding only if it is a regression (an
 // earlier version refused it and this one does not); leave the rest here.
@@ -238,6 +238,11 @@ function lex(source, from, untilParen) {
 // A command's name without its folder: /usr/bin/git -> git.
 const nameOf = (w) => (w?.text ?? "").replace(/^.*\//, "");
 const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
+// bash's long options, which it also accepts with one dash before any short
+// option: `bash -login` is --login, not -l -o -g -i -n. Used only where it adds
+// a preview-first ask (so -login is not taken for -n); the option reader above
+// keeps reading such words as letters, because after a short option bash does.
+const SHELL_LONG = /^--?(login|noprofile|norc|posix|verbose|version|help|debugger|dump-strings|dump-po-strings|restricted|noediting|pretty-print|rcfile|init-file)$/;
 const KEYWORDS = new Set(["then", "do", "else", "elif", "if", "while", "until", "!", "{", "}", "fi", "done", "esac"]);
 
 // Takes wrappers off the front: VAR=x, sudo -u root, env -i A=b, time,
@@ -530,9 +535,9 @@ function judge(command) {
   {
     let scriptArgs = null;
     if (name === "ship.sh") scriptArgs = texts;
-    else if (SHELLS.has(name) && !flags.some((f) => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(f))) {
+    else if (SHELLS.has(name) && !flags.some((f) => !SHELL_LONG.test(f) && /^-[a-zA-Z]*n[a-zA-Z]*$/.test(f))) {
       // a script file named as an argument; text given to -c was judged above
-      const at = flags.some((f) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(f)) ? -1 : args.findIndex((a) => !/\s/.test(a.text) && nameOf(a) === "ship.sh");
+      const at = flags.some((f) => !SHELL_LONG.test(f) && /^-[a-zA-Z]*c[a-zA-Z]*$/.test(f)) ? -1 : args.findIndex((a) => !/\s/.test(a.text) && nameOf(a) === "ship.sh");
       if (at !== -1) scriptArgs = texts.slice(at + 1);
     } else if (["npm", "pnpm", "yarn", "bun"].includes(name)) {
       // The script is the first plain word after "run". For npm, only what
