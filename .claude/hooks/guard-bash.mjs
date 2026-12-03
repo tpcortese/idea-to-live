@@ -2,6 +2,10 @@
 // PreToolUse hook for Bash.
 //   deny - the few commands that are hard to undo; each rule names the safe way
 //   ask  - shipping to the live site once the project is in preview-first mode
+// This is a seatbelt, not a sandbox: it stops the plain mistakes. A shell can
+// always spell a command some way a pattern does not expect. What contains the
+// damage is that the session runs in a throwaway cloud machine and the project
+// lives in GitHub, where every commit can be restored.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -34,22 +38,35 @@ const DENY = [
 for (const [re, why] of DENY) if (re.test(cmd)) decide("deny", why);
 
 // rm -r aimed at the project, the home folder or the filesystem root, however
-// it is spelled: ./  ~/  /*  "$HOME"  ..  *  and flags in any order or form.
-const ROOTS = new Set(["", "/", "~", "$HOME", "${HOME}", ".", ".."]);
-for (const segment of cmd.split(/&&|\|\||[;|\n]/)) {
-  const words = segment.trim().split(/\s+/).filter(Boolean);
-  while (words.length && /^(sudo|command|exec|time|nohup|\w+=\S*)$/.test(words[0])) words.shift();
-  if (words[0] !== "rm" && !/\/rm$/.test(words[0] ?? "")) continue;
-  const args = words.slice(1);
-  const recursive = args.some((a) => /^--recursive$/.test(a) || /^-[a-zA-Z]*[rR][a-zA-Z]*$/.test(a));
-  if (!recursive) continue;
-  for (const raw of args.filter((a) => !a.startsWith("-"))) {
-    const target = raw.replace(/^["']|["']$/g, "").replace(/\/?\*$/, "").replace(/\/+$/, "");
-    const bare = raw.replace(/^["']|["']$/g, "");
-    if (ROOTS.has(target) && !(target === "" && bare === "")) {
-      decide("deny", "That would delete the project, the home folder or the whole disk. Name the specific path to remove.");
-    }
+// it is spelled or wrapped. The target is resolved the way the shell would
+// resolve it, so ./ ~/ /* "$HOME"/ ./. a/.. and the rest all come out the same.
+function wipes(raw) {
+  let t = raw.replace(/["'\\]/g, "").replace(/\$\{?HOME\}?/g, "~").replace(/\*+/g, "");
+  if (t === "~" || t.startsWith("~/")) t = t.slice(1);
+  const kept = [];
+  for (const part of t.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (kept.length === 0) return true; // climbs out of where it started
+      kept.pop();
+    } else kept.push(part);
   }
+  return kept.length === 0; // nothing left: the root, the home folder or the project itself
+}
+const NOT_THE_RM_COMMAND = new Set(["git", "npm", "pnpm", "yarn", "docker", "gh"]);
+const WIPE = "That would delete the project, the home folder or the whole disk. Name the specific path to remove.";
+for (const segment of cmd.replace(/\\\n/g, " ").split(/&&|\|\||[;|\n]/)) {
+  const words = segment.trim().split(/\s+/).filter(Boolean);
+  const at = words.findIndex((w, i) => /^\\?(.*\/)?rm$/.test(w) && !NOT_THE_RM_COMMAND.has(words[i - 1]));
+  if (at === -1) continue;
+  const args = words.slice(at + 1);
+  const recursive = args.some((a) => a === "--recursive" || /^-[a-zA-Z]*[rR][a-zA-Z]*$/.test(a));
+  if (!recursive) continue;
+  // Fed by xargs, the targets are whatever the pipe produces: unknowable here.
+  if (words.slice(0, at).includes("xargs")) decide("deny", "A recursive delete fed by xargs removes whatever the pipe produces. List the paths, then remove them by name.");
+  const dashdash = args.indexOf("--");
+  const targets = dashdash === -1 ? args.filter((a) => !a.startsWith("-")) : args.slice(dashdash + 1);
+  if (targets.some(wipes)) decide("deny", WIPE);
 }
 
 // Preview-first: going live is the owner's call, every time.
