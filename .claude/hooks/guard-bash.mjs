@@ -27,11 +27,11 @@ try {
 if (!cmd) process.exit(0);
 
 const DENY = [
-  [/\bgit\s+push\b[^|;&]*(\s--force(-with-lease)?\b|\s-f\b)/, "Force pushes rewrite history other sessions rely on. Merge origin/main into the branch instead."],
-  [/\bgit\s+push\b[^|;&]*\s(origin\s+)?(HEAD:)?(refs\/heads\/)?main(?![\w./-])/, "Nothing is pushed straight to main. `npm run ship` checks the work, merges it, and confirms it is live."],
+  [/\bgit\s+push\b[^|;&]*(\s--force(-with-lease)?\b|\s-[a-zA-Z]*f[a-zA-Z]*\b|\s\+\S)/, "Force pushes rewrite history other sessions rely on. Merge origin/main into the branch instead."],
+  [/\bgit\s+push\b[^|;&]*[\s:](refs\/heads\/)?main(?![\w./-])/, "Nothing is pushed straight to main. `npm run ship` checks the work, merges it, and confirms it is live."],
   [/\bgit\s+(commit|push)\b[^|;&]*--no-verify\b/, "Checks are not skipped. Fix what the check reports."],
-  [/\b(drop\s+(table|database|schema)|truncate\s+table?)\b/i, "Destructive database statements need the owner's yes in the conversation first, and belong in a numbered migration."],
-  [/(^|[\s/"'=<>(])\.env(\.(?!example(?![\w.]))[\w.]+)?(?=$|[\s"';|&<>)])/, "Env files hold secrets and are not read, written or loaded from a session. Read .env.example for the names; values stay in Vercel."],
+  [/\b(drop\s+(table|database|schema|view|type|index)\b|truncate\s+(table\s+)?(only\s+)?["\w])/i, "Destructive database statements need the owner's yes in the conversation first, and belong in a numbered migration."],
+  [/(^|[\s/"'=<>(])\.env(\*|\.(?!example(?![\w.*]))[\w.*]+)?(?=$|[\s"';|&<>)])/, "Env files hold secrets and are not read, written or loaded from a session. Read .env.example for the names; values stay in Vercel."],
   [/\bgh\s+auth\s+login\b/, "GitHub is already connected through the session. Use `gh api repos/...` for anything the built-in tools do not cover."],
   [/\bgh\s+pr\s+(create|merge)\b/, "`gh pr create` and `gh pr merge` do not work in cloud sessions. `npm run ship` opens and merges the pull request with calls that do."],
 ];
@@ -72,11 +72,11 @@ for (const segment of cmd.replace(/\\\n/g, " ").split(/&&|\|\||[;|\n]/)) {
 // Preview-first: going live is the owner's call, every time.
 // Each part of a compound command is judged alone, and only the exact
 // read-only form is exempt: anything else that reaches the ship script ships.
-const CHECK_ONLY = /^(npm\s+run\s+ship\s+--\s+--check-only|bash\s+(\.\/)?scripts\/ship\.sh\s+--check-only)$/;
+const CHECK_ONLY = /^(npm\s+run(-script)?\s+ship\s+--\s+--check-only|bash\s+(\.\/)?scripts\/ship\.sh\s+--check-only)$/;
 const ships = cmd
   .split(/&&|\|\||[;|\n]/)
   .map((part) => part.trim())
-  .some((part) => /\b(npm\s+run\s+ship|scripts\/ship\.sh)\b/.test(part) && !CHECK_ONLY.test(part));
+  .some((part) => /\b((npm|pnpm|yarn)\s+(run(-script)?\s+)?ship|scripts\/ship\.sh)\b/.test(part) && !CHECK_ONLY.test(part));
 if (ships) {
   let status = "";
   try {

@@ -118,6 +118,11 @@ for (const sql of [
   "alter table notes alter column body type varchar(10);",
   "ALTER TABLE notes ALTER body TYPE varchar(10);",
   "alter table notes alter body set data type int;",
+  "update notes set body = '';",
+  "alter table notes rename column body to text;",
+  "alter table notes rename to memos;",
+  "drop view recent_notes;",
+  "drop type mood;",
 ]) {
   test(`protect-paths: asks before "${sql}"`, () => {
     assert.equal(hook("protect-paths.mjs", { file_path: "db/migrations/0003-x.sql", content: sql }), "ask");
@@ -134,6 +139,17 @@ for (const cmd of [
   "git push --force origin x",
   "git push origin main",
   "git push origin HEAD:main",
+  "git push origin +HEAD:main",
+  "git push origin feature:main",
+  "git push origin claude/abc:refs/heads/main",
+  "git push origin +claude/abc",
+  "git push -uf origin claude/abc",
+  "psql -c 'TRUNCATE notes'",
+  "psql -c 'truncate table only notes'",
+  "psql -c 'drop view v'",
+  "cat .env*",
+  "cat .env.*",
+  "grep KEY .env.production.local",
   "git commit -m x --no-verify",
   "rm -rf /",
   "rm -rf ~",
@@ -197,6 +213,10 @@ for (const cmd of [
   "npm run ship",
   "git merge origin/main",
   "ls app/environment",
+  "git push -u origin claude/main-menu",
+  "git push origin claude/abc:claude/abc",
+  "truncate -s 0 /tmp/log.txt",
+  "git log --format=%s",
 ]) {
   test(`guard-bash: allows "${cmd}"`, () => assert.equal(bash(cmd), "allow"));
 }
@@ -208,6 +228,8 @@ test("guard-bash: in preview-first mode, shipping asks; checking does not", () =
   assert.equal(bash("npm run ship -- --verbose --check-only", files), "ask");
   assert.equal(bash("npm run check && npm run ship", files), "ask");
   assert.equal(bash("bash scripts/ship.sh", files), "ask");
+  assert.equal(bash("npm run-script ship", files), "ask");
+  assert.equal(bash("npm run-script ship -- --check-only", files), "allow");
   assert.equal(bash("npm run ship", { "docs/status.md": "Shipping mode: straight to production\n" }), "allow");
 });
 

@@ -49,8 +49,8 @@ This is the stack to guide the owner toward, firmly. It is a starting point and 
 Add in this order, each only when a slice needs it, each as its own slice:
 
 1. **Neon**, when the app must remember something across visits: Postgres (skill `add-database`), and sign-in with Neon Auth when it must know who someone is (skill `add-accounts`). Check Neon first for storage, background work and anything else data-shaped.
-2. **Cloudflare**, optional, for what Vercel and Neon do not offer or do not do well for this app: for example DNS and protection for a custom domain, receiving email, or storage and work at the edge.
-3. **Resend**, when the app needs to send email. It is the simple choice; do not build email on anything else.
+2. **Cloudflare**, optional, for what Vercel and Neon do not offer or do not do well for this app: for example DNS and protection for a custom domain, receiving inbound email, or storage and work at the edge.
+3. **Resend**, when the app needs to send email. It is the simple choice; do not send email with anything else. (Sending is Resend; receiving, if ever needed, is Cloudflare.)
 4. **A public data source**, when a slice needs real numbers (skill `data-sources`).
 
 Anything beyond these needs a reason written down first. In the slice file: what is needed, which existing tool you checked for it and why that does not cover it, what the new tool costs, and what it would take to remove. The owner says yes before it is added, and it is recorded under *Outside services* in `docs/architecture.md` with where its key lives. The `security-reviewer` reads the slice.
@@ -66,7 +66,7 @@ If the owner asks for a tool you would not choose, say what the existing stack a
 - **Secrets never enter the repo or the chat.** They live in Vercel's environment variables. `.env.example` lists names only.
 - **Every API route says who may call it**: built with `withUser()`, or a first line `// public: <reason>`. **No server actions** (`"use server"`): they are endpoints the route check cannot see. Forms post to a route under `app/api`.
 - **Colors come from the tokens** in `app/globals.css`. Skill: `design-system`. Every screen keeps the standards in the `ui-standards` skill.
-- **A guard ships with a test that makes it fire.** Every new check, validator, limit, error branch or exit code gets a test in the same commit that triggers it, plus the awkward inputs you can think of. A guard that has never failed has never been tested, and the verifier will try the inputs you did not.
+- **A guard ships with a test that makes it fire.** In server and script code (`lib/`, `app/api/`, `scripts/`, hooks), every new check, validator, limit, error branch or exit code gets a test in the same commit that triggers it, plus the awkward inputs you can think of. A guard that has never failed has never been tested, and the verifier will try the inputs you did not. Error and empty states on a screen are proved by looking (`npm run screens`), not by adding a browser test library.
 - **Never review your own work.** A reviewer runs in a fresh context and is told what to read, never what to conclude.
 
 ## Things Claude gets wrong here

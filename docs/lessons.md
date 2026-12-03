@@ -14,5 +14,9 @@ These were learned on other projects and are already built into this repo.
 - **A preview build must never change the live database.** Guard: the migration runner that the `add-database` skill installs refuses to run on a Vercel preview build.
 - **Work that is not pushed does not exist.** A new session starts from `main` and cannot see what an expired session left behind. Guard: the session-start hook lists unshipped branches; the vision and every status update ship to `main` as soon as they are written.
 - **Putting the old version back comes before finding out why.** Guard: the ship skill rolls back first.
-- **Reviewers who check the work against the plan do not find what is wrong with the code itself.** An outside review of this kit found nine bugs three reviewers had passed: failure branches that never ran, rules tested only on the author's examples, exemptions wider than their reason, two parsers of one flag that disagreed. Guard: the verifier's "break it" pass (`REVIEW.md`, pass 5), and the rule that a guard ships with a test that makes it fire.
 - **A reviewer told what to conclude will conclude it.** Guard: reviewers are briefed on what to read, never on the verdict.
+
+## 2026-12-02: An outside reviewer found bugs in this kit's own guards that its checks had passed
+- **What happened:** an automated review of the kit's first pull requests found a dozen defects. Most were in its own guards: a failure branch that had never run, patterns tested only on the examples their author thought of, an exemption that covered a whole folder when one file needed it, two pieces of code that read the same flag differently, a record check any old line could satisfy. A few were instructions that contradicted the code they described.
+- **Why:** every check here compared the work with something else (the slice, the threat list, the standards). Nothing read the code on its own terms and ran the inputs its author had not.
+- **Guard added:** the verifier's "break it" step and `REVIEW.md` pass 5; the rule in `CLAUDE.md` that a guard ships with a test that makes it fire; `scripts/guards.test.mjs`, which holds every guard to each case that got through.

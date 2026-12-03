@@ -19,6 +19,9 @@ Passes 1 to 4 read the change against something: the slice, the threat list, the
    - **A limit that fails open.** A cap, a quota or a permission that is read before the action and enforced after it, or that computes to "allowed" when a value is missing.
    - **A template nobody built.** Code meant to be copied or generated: has it been built and run in the shape the instructions tell people to use it?
    - **A test that asserts what the code does.** A test written from the implementation passes on the bug. Read each new test against the slice, not against the code.
+   - **An instruction nobody followed.** A changed skill, template or step that tells someone to write or run something: do exactly what it says, once, in a scratch copy, and see whether the repo's own checks accept the result.
+
+   Probing is done by handing a guard input and reading its answer, never by doing the thing it guards against, and never against the live site. The verifier's instructions have the rules.
 
 ## Severity
 

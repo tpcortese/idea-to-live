@@ -3,7 +3,8 @@
 // Rules that must hold every time, so they are code and not advice:
 //   deny - env files (.env, .env.local, ...), except .env.example
 //   deny - a migration that is already committed (write a new numbered file)
-//   ask  - a migration that destroys data: the owner sees it and says yes or no
+//   ask  - a migration that removes, renames or rewrites what exists: the owner
+//          sees it and says yes or no
 // Fails closed: if the input cannot be read, the edit is refused.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -60,12 +61,12 @@ if (/^db\/migrations\/.+\.sql$/.test(rel)) {
     .replace(/--.*$/gm, "")
     .replace(/\/\*[\s\S]*?\*\//g, "");
   const destructive = text.match(
-    /\b(drop\s+(table|column|schema|database|index|constraint)|truncate\b|delete\s+from\b|alter\s+table\s+\S+\s+drop\b|alter\s+(column\s+)?"?\w+"?\s+(set\s+data\s+)?type\b)/i,
+    /\b(drop\s+[a-z]+\b|truncate\b|delete\s+from\b|update\s+\S+\s+set\b|rename\s+(column|to|constraint)\b|alter\s+table\s+\S+\s+drop\b|alter\s+(column\s+)?"?\w+"?\s+(set\s+data\s+)?type\b)/i,
   );
   if (destructive) {
     decide(
       "ask",
-      `This migration destroys or rewrites data ("${destructive[0].replace(/\s+/g, " ")}"). It will run on the live database at the next ship and cannot be undone. Approve only if you agreed to this in the slice.`,
+      `This migration removes, renames or rewrites something that exists ("${destructive[0].replace(/\s+/g, " ")}"). It will run on the live database at the next ship and cannot be undone. Approve only if you agreed to this in the slice.`,
     );
   }
 }
