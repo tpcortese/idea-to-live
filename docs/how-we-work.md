@@ -79,7 +79,7 @@ Advice can be forgotten. The rules that matter most are held by code that runs e
 | A change to data or access code ships with a security review on record | `npm run ship` |
 | The guards themselves work | `scripts/guards.test.mjs`, run by `npm run check` |
 
-The two hooks read commands and file edits as text. They stop the plain mistake every time; they are a seatbelt, and a shell can always spell a command some way a pattern does not expect. What contains the damage is that sessions run on a throwaway cloud machine and the project lives in GitHub, where every commit can be restored.
+The two hooks read commands and file edits as text. They stop the plain form of each mistake, written bare, behind a wrapper or inside a longer line; `scripts/guards.test.mjs` lists the forms they are held to. They are a seatbelt, not a sandbox: a command assembled from a variable, or a script written to disk and then run, is invisible to anything that reads text. What contains the damage is that sessions run on a throwaway cloud machine and the project lives in GitHub, where every commit can be restored.
 
 Everything else in this document is practice: the reviewers, the slice size, the gates in conversation. Claude follows it because `CLAUDE.md` and the skills say to, and the owner can always ask "did the reviewers run?".
 

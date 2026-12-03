@@ -424,3 +424,104 @@ test("guard-bash: the project's own absolute path counts as the project", () => 
   rmSync(dir, { recursive: true, force: true });
   assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, "deny");
 });
+
+// ---- guard-bash: read the way a shell reads ---------------------------------
+// Cases from a side-by-side run of about two thousand inputs.
+
+const heredocCommit = `git commit -m "$(cat <<'EOF'
+Explain the guard
+
+- bash -c "npm run ship" must ask; rm -rf / is refused
+- never read .env files; never git push --force origin main
+- the --check-only form is exempt; ship.sh refuses any other option.
+EOF
+)"`;
+
+for (const cmd of [
+  heredocCommit,
+  'git commit -m "Describe --no-verify in the guide"',
+  "git commit -m 'one\nrm -rf /\nthree'",
+  "cat > /tmp/notes.md <<'EOF'\nNever read .env.local\nrm -rf . would be bad\nEOF",
+  "npm run dev &",
+  "npm run dev > /tmp/dev.log 2>&1 &",
+  "ls .next/cache | xargs -I{} rm -rf .next/cache/{}",
+  "psql -d app_dev -c \"delete from notes where id = 3\"",
+  "psql -d app_dev -c 'select 1; insert into notes (body) values (1)'",
+  "for f in app/*.tsx; do grep -l use $f; done",
+  "if npm run check; then echo ok; fi",
+  "sh -c \"cat scripts/ship.sh\"",
+  "git add -A",
+  "git diff --stat origin/main...HEAD",
+  "node --env-file=.env.example scripts/x.mjs",
+  "echo 'cat .env.local is refused' > /tmp/x",
+]) {
+  test(`guard-bash: allows ${JSON.stringify(cmd.slice(0, 60))}`, () => assert.equal(bash(cmd), "allow"));
+}
+
+for (const cmd of [
+  "npm run dev & git push origin main",
+  "npm run dev & rm -rf .",
+  "npm run dev & gh pr create --fill",
+  "if git push origin main; then echo ok; fi",
+  "while ! git push --force origin x; do sleep 1; done",
+  "(rm -rf .)",
+  "(rm -rf .git)",
+  "(cat .env)",
+  "(git push --force)",
+  "timeout -k 5 600 git push --force origin x",
+  "sudo -u root psql -c 'drop table notes'",
+  'bash -c "git commit -m \\"msg\\" --no-verify"',
+  'bash -c "psql -c \\"delete from notes\\""',
+  'psql -c "delete from notes" -d app',
+  'psql -c "delete from notes" 2>&1',
+  'psql -c "begin; drop table notes; commit"',
+  "psql -d app <<'EOF'\ndrop table notes;\nEOF",
+  "psql -d app <<< 'truncate notes'",
+  "docker exec db psql -c 'drop table notes'",
+  "git commit -n -m x",
+  "git commit -anm x",
+  "git add -f .env",
+  "git add .env.local",
+  "git diff .env.local",
+  "git stash push .env",
+  "rm -rf .*",
+  "rm -rf ./.*",
+  "node --env-file=.env.local scripts/seed.mjs",
+  "docker run --env-file=.env x",
+  "echo $(cat .env)",
+  "export $(cat .env)",
+  "echo `cat .env.local`",
+  "cat<.env",
+  "cat .env>/tmp/x",
+  "echo x &> .env",
+  "rg -g '.env*' .",
+  "eval gh pr create --fill",
+  "bash <<'EOF'\ngit push origin main\nEOF",
+  "sh -c 'npm run dev & rm -rf ~'",
+]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd.slice(0, 60))}`, () => assert.equal(bash(cmd), "deny"));
+}
+
+test("guard-bash: a push that names no branch is refused while on main", () => {
+  const onMain = { ".git/HEAD": "ref: refs/heads/main\n" };
+  const onBranch = { ".git/HEAD": "ref: refs/heads/claude/work\n" };
+  for (const c of ["git push", "git push origin HEAD", "git push -u origin HEAD", "git push origin"]) {
+    assert.equal(bash(c, onMain), "deny", c);
+    assert.equal(bash(c, onBranch), "allow", c);
+  }
+});
+
+test("guard-bash: preview-first holds through subshells, backgrounding and redirects", () => {
+  const files = { "docs/status.md": "Shipping mode: preview first\n" };
+  for (const c of ["(./scripts/ship.sh)", "npm run ship&", "npm run ship > /tmp/out.txt 2>&1", "sh -c 'npm run check && npm run ship'", "bash <<'EOF'\nnpm run ship\nEOF"]) {
+    assert.equal(bash(c, files), "ask", c);
+  }
+  for (const c of ["npm run ship -- --check-only 2>&1 | tail -20", "npm run ship -- --check-only > /tmp/out.txt", "bash -n scripts/ship.sh", "sh -c \"cat scripts/ship.sh\"", heredocCommit, "npm pkg get scripts.ship"]) {
+    assert.equal(bash(c, files), "allow", c);
+  }
+});
+
+test("guard-bash: a command that is not text is refused, not waved through", () => {
+  assert.equal(hook("guard-bash.mjs", { command: ["rm", "-rf", "/"] }), "deny");
+  assert.equal(hook("guard-bash.mjs", { command: { a: 1 } }), "deny");
+});
