@@ -685,3 +685,22 @@ for (const cmd of [
 test("guard-bash: preview-first holds behind bash -eo pipefail", () => {
   assert.equal(bash("bash -eo pipefail <<'X'\nnpm run ship\nX", { "docs/status.md": "Shipping mode: preview first\n" }), "ask");
 });
+
+// Every o or O in a shell's option group takes a value, not only a final one.
+for (const cmd of [
+  "bash -oe pipefail -c 'rm -rf ~'",
+  "bash -oe pipefail -c 'git push origin main'",
+  "bash -oex pipefail -c 'cat .env'",
+  "bash -oc pipefail 'rm -rf ~'",
+  "bash -Oc extglob 'git push --force'",
+  "echo 'rm -rf ~' | bash -oe pipefail",
+]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "deny"));
+}
+test("guard-bash: preview-first holds behind bash -oe pipefail -c", () => {
+  assert.equal(bash("bash -oe pipefail -c 'npm run ship'", { "docs/status.md": "Shipping mode: preview first\n" }), "ask");
+  assert.equal(bash("bash -oe pipefail -c 'ls -la'"), "allow");
+});
+for (const cmd of [`echo "-e" 'rm -rf ~' | bash`, "printf -- 'rm -rf ~' | bash"]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "deny"));
+}

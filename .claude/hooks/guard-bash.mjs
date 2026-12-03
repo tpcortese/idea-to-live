@@ -298,8 +298,9 @@ const currentBranch = () => {
 // index of the command text), and whether it runs its standard input as a
 // script. It does unless given -c or a script file. With -s, the words after
 // the options are the script's arguments: `bash -s -- -c x <<EOF` runs the
-// heredoc, and `-c` there is only $1. An option group ending in o takes a
-// value: `bash -euo pipefail`.
+// heredoc, and `-c` there is only $1. Each o or O in an option group takes
+// the next word as its value, wherever it sits: `bash -euo pipefail`,
+// `bash -oe pipefail -c '...'`.
 function shellArgs(args) {
   let i = 0;
   let c = false;
@@ -313,7 +314,7 @@ function shellArgs(args) {
     if (!m) break;
     if (m[1] === "-" && m[2].includes("c")) c = true;
     if (m[1] === "-" && m[2].includes("s")) s = true;
-    i += /[oO]$/.test(m[2]) ? 2 : 1;
+    i += 1 + (m[2].match(/[oO]/g)?.length ?? 0);
   }
   const first = args[i]?.text;
   const fromStdin = !c && (s || first === undefined || /^\/(dev\/stdin|dev\/fd\/0|proc\/self\/fd\/0)$/.test(first));
@@ -336,7 +337,9 @@ function pipedText(command) {
     return { texts: [args.map((a) => a.text).join(" ") + "\n" + from.stdin], seen };
   }
   if (n !== "echo" && n !== "printf") return { texts: [], seen: false };
-  while (n === "echo" && args.length && !args[0].quoted && /^-[neE]+$/.test(args[0].text)) args = args.slice(1);
+  // echo's options count quoted or not; printf's `--` ends its options
+  while (n === "echo" && args.length && /^-[neE]+$/.test(args[0].text)) args = args.slice(1);
+  if (n === "printf" && args[0]?.text === "--") args = args.slice(1);
   const raw = args.map((a) => a.text).join(" ");
   const lines = raw.replace(/\\n/g, "\n");
   // Both readings are judged: bash's echo prints \n as it is, printf and
