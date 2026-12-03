@@ -25,6 +25,18 @@
 // sandbox. What contains the damage is that the session runs in a throwaway
 // cloud machine and the project lives in GitHub, where every commit can be
 // restored.
+//
+// For whoever maintains this kit: known routes this reader does not follow,
+// none of which an ordinary command uses: `$( )` inside -c or eval text;
+// <( ), >( ), source and `.`; a shell later inside a group after a pipe;
+// xargs running a shell; sudo -s or su reading stdin; $'...' quoting; bash +c;
+// dash's sh -cs; /dev/./stdin; abbreviated xargs long options and wrappers
+// inside xargs; wrappers' long options; ksh and busybox sh;
+// `bash -posix -c -- '...'`; xargs items from a group, $( ), printf formats or
+// a file; `bash -login scripts/ship.sh` skipping the preview-first ask. Each
+// is a small rule; together they are a shell parser. The rule since the
+// Bugbot rounds on PRs #5-#10: fix a finding only if it is a regression (an
+// earlier version refused it and this one does not); leave the rest here.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
