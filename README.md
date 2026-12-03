@@ -8,12 +8,12 @@ You never open a terminal and you never write code. You will see the real terms 
 
 ## What you need
 
-- A computer for the first sitting, about an hour. After that, your phone works for check-ins.
-- A paid Claude plan. Claude Code's cloud sessions are included in Pro and above.
+- A computer for the first sitting. Plan on an hour or so. After that, your phone works for check-ins.
+- A paid Claude plan. Claude Code's cloud sessions are included in Pro and above. Each slice runs a builder and two or three reviewers, so a heavy day of building can reach a Pro plan's usage limit; Max gives more room.
 - A free GitHub account, where your project is stored.
 - A Vercel account, which puts your app on the internet. The free Hobby plan is for personal, non-commercial projects. If this is for your company, use Pro.
 
-## Setup, about 15 minutes
+## Setup, about 20 minutes
 
 ### 1. Make your own copy of this repo
 
@@ -33,15 +33,15 @@ From now on, everything merged into your repo goes live by itself.
 
 ### 3. Connect Claude
 
-1. Go to [claude.ai/code](https://claude.ai/code), or open the Claude desktop app and choose the **Code** tab.
+1. Go to [claude.ai/code](https://claude.ai/code). (The Claude desktop app's **Code** tab works too, as long as you choose **Cloud**, not Local, for where the session runs. This kit is built for cloud sessions: Claude works on a computer in the cloud, not on yours.)
 2. Connect GitHub when it asks, and approve.
 3. Because your repo is private, install the Claude GitHub App on it: [github.com/apps/claude/installations/new](https://github.com/apps/claude/installations/new). Choose your account and select your new repository.
-4. Optional, and worth two minutes: at [claude.ai/customize/connectors](https://claude.ai/customize/connectors), connect **Vercel**. It lets Claude confirm for itself that each change reached the live site. Connect **Neon** later, if your app comes to need a database.
+4. At [claude.ai/customize/connectors](https://claude.ai/customize/connectors), connect **Vercel**. This is how Claude confirms that each change reached the live site, and how it puts the previous version back if one ever breaks. Connect **Neon** later, when your app comes to need a database.
 
 ### 4. Begin
 
 1. On the new session screen, pick your repository in the selector under the message box.
-2. Set the permission mode to **Auto**. Claude then does routine steps without asking, and still stops for you at every decision that matters.
+2. Set the permission mode to **Auto**. Claude then does routine steps without asking each time. The instructions in this repo still make it stop for your yes at every decision that matters, and a few guardrails pause it outright before anything destructive.
 3. Type this and send it:
 
 > Let's begin.
@@ -50,7 +50,7 @@ From now on, everything merged into your repo goes live by itself.
 
 **The first 30 minutes are a conversation.** Claude asks what you want to build and why, then asks follow-up questions one at a time. It plays your idea back until you say "that's it". A separate reviewer, one that has not heard the conversation, then reads the idea cold and tries to talk you out of it. You decide what to do with what it says.
 
-**Then Claude proposes the first slice:** the smallest piece of your idea you can open and react to. Usually one screen, no sign-in, no database. You say yes, Claude builds it, two reviewers check it, and it goes live. Claude sends you the link.
+**Then Claude proposes the first slice:** the smallest piece of your idea you can open and react to. Usually one screen, no sign-in, no database. You say yes to what it will do. Claude writes a plan for how, a reviewer reads the plan, Claude builds it, a second reviewer checks the result, and it goes live. Claude sends you the link.
 
 **Then you react, and that reaction is the next slice.** There is no finish line. The app grows a slice at a time for as long as you keep coming back.
 
@@ -87,7 +87,7 @@ This repo is a small working app plus a harness: the instructions, reviewers and
 | `docs/` | Your project's record: the vision, the architecture, every slice, what's next |
 | `.claude/skills/` | Playbooks Claude loads when a job calls for one: the opening conversation, writing a slice, shipping, the design system, UI standards, findability, adding a database, adding accounts |
 | `.claude/agents/` | The three reviewers: a contrarian, a verifier and a security reviewer. Each works in a fresh context, so it sees the work and not the author's reasoning |
-| `.claude/hooks/` | Hard stops: no secrets written to files, no destructive commands |
+| `.claude/hooks/` | Hard stops and pauses: no secrets in files, no destructive commands, and your approval before a change that deletes data |
 | `REVIEW.md` | What the reviewers look for, and what counts as serious |
 | `npm run check` | One command that must pass before Claude may say "done" |
 
@@ -95,14 +95,17 @@ The stack is deliberately boring: Next.js on Vercel, from GitHub. When your app 
 
 ## If something is stuck
 
-- **Claude says it can't reach your live site.** Connect the Vercel connector (step 3.4), or ask Claude for the clicks to allow your site's address in the cloud environment.
+- **Claude says it can't confirm your live site.** The Vercel connector isn't connected (step 3.4).
+- **A change broke the live site.** Say "roll it back." Claude puts the previous version live again in seconds, then works out what went wrong. You can do it yourself too: in Vercel, open your project, **Deployments**, pick the last good one, **Instant Rollback**.
 - **Your repository doesn't appear in Claude.** The Claude GitHub App isn't installed on it yet (step 3.3).
-- **A session went quiet or expired.** Start a new one on the same repo and say "Where are we?". Nothing is lost; the project lives in GitHub.
+- **A session went quiet or expired.** Start a new one on the same repo and say "Where are we?". Claude saves its work to GitHub as it goes and checks for anything unfinished when it starts.
 - **You want to change the idea.** Say "I want to rethink the idea." Earlier is cheaper than later.
 - **Anything else.** Ask Claude. Describe what you see.
 
 ## A note on sensitive data
 
-This setup is right for personal tools, prototypes and things you would be comfortable showing a colleague. If your idea involves your company's confidential data, client data or other people's personal information, tell Claude at the start. It will design around that, run a security review on every slice that touches it, and tell you plainly when something needs your own IT or security team before it goes further.
+This setup is right for personal tools, prototypes and things you would be comfortable showing a colleague. If your idea involves your company's confidential data, client data or other people's personal information, tell Claude at the start. It will design around that, put sign-in in front of the data from the first slice that stores any, run a security review on every slice that touches it, and tell you plainly when something needs your own IT or security team before it goes further.
+
+Two things to know before real company data goes anywhere near this. What you type or paste into Claude is handled under your own Claude plan's data and privacy settings, so check them, or use your company's Claude plan if it has one. And Vercel's free plan is for personal projects; a company tool belongs on Pro.
 
 Now go build something.

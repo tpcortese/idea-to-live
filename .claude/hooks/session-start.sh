@@ -6,8 +6,25 @@ cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 if [ -f package.json ] && [ ! -d node_modules ]; then
   npm install --no-audit --no-fund >/dev/null 2>&1 || echo "npm install failed: run it and read the error before anything else."
 fi
+
+# A new session starts from main. Work another session pushed but never shipped
+# lives on its own branch, and is invisible from here unless we look.
+if git fetch -q origin '+refs/heads/*:refs/remotes/origin/*' 2>/dev/null; then
+  current=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+  for ref in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin | grep -v -E '^origin/(main|HEAD)$|^origin$'); do
+    [ "$ref" = "origin/$current" ] && continue
+    ahead=$(git rev-list --count "origin/main..$ref" 2>/dev/null || echo 0)
+    [ "$ahead" -gt 0 ] || continue
+    when=$(git log -1 --format=%cr "$ref" 2>/dev/null)
+    files=$(git diff --name-only "origin/main...$ref" 2>/dev/null | head -8 | tr '\n' ' ')
+    echo "UNSHIPPED WORK on ${ref#origin/} ($ahead commits, last $when): $files"
+    unshipped=1
+  done
+  [ -n "${unshipped:-}" ] && echo "Before starting anything new: tell the owner about the unshipped work above and ask whether to continue it (git merge that branch into this one) or leave it."
+fi
+
 if [ ! -f docs/vision.md ]; then
-  echo "This project has no vision yet. When the owner says 'let's begin', load the 'vision' skill."
+  echo "This project has no vision on this branch yet. If no unshipped branch above holds one, load the 'vision' skill when the owner says 'let's begin'."
 else
   echo "=== docs/status.md ==="
   sed -n '1,40p' docs/status.md 2>/dev/null
@@ -15,4 +32,5 @@ else
   [ -n "$open" ] && echo "Open slices: $open"
 fi
 echo "Done means: 'npm run check' is green and its output is in your reply. Live means: 'npm run ship' said LIVE."
+echo "Before you stop, every time: commit and push this branch, so the next session can see the work."
 exit 0

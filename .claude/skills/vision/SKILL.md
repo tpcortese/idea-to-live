@@ -10,8 +10,8 @@ One conversation, run once, about 20 to 30 minutes of the owner's attention. It 
 ## 0. Before the conversation (two minutes)
 
 1. **Say hello in three sentences.** What is about to happen (a short conversation, then a first small piece live today), that they can ask anything at any time in plain words, and that they should interrupt you whenever you are wrong.
-2. **Find the live address.** If you have Vercel tools in this session, list the owner's projects and find the one for this repo. Otherwise ask them to paste the address Vercel gave them (it ends in `.vercel.app`). Write it to the `Live:` line of `docs/status.md`.
-3. **Check you can see the live site.** Run `npm run ship -- --check-only`. If it says the session cannot reach the site, tell the owner once, plainly: you can still build and ship, but to confirm each deploy yourself you need either the Vercel connector turned on, or the site's domain added to this cloud environment's allowed domains (the caret beside the session title, then **Edit cloud environment**, then **Network access**). Let them choose; do not block on it. If the click path has moved, read https://code.claude.com/docs/en/cloud-environments and give them the current one.
+2. **Find the live address.** It must be the project's **production domain** (in Vercel: the project, then **Domains**), not the address of one deployment; a deployment address has a random string in it and asks for a login. If you have Vercel tools in this session, list the owner's projects, find the one for this repo and read its production domain. Otherwise ask them to paste it. Write it to the `Live:` line of `docs/status.md`.
+3. **Check you can confirm a deploy.** If you have Vercel tools, you can: that is how you will confirm every ship, and nothing more is needed. If you do not, run `npm run ship -- --check-only` (it answers within a minute). If it says the session cannot reach the site, tell the owner once, plainly: you can still build and ship, but to confirm each deploy yourself you need the Vercel connector turned on (README, step 3), or the site's domain added to this cloud environment's allowed domains (the caret beside the session title, then **Edit cloud environment**, then **Network access**). Let them choose; do not block on it. If the click path has moved, read https://code.claude.com/docs/en/cloud-environments and give them the current one.
 
 Do not scaffold, rename or restyle anything yet.
 
@@ -34,7 +34,7 @@ Now ask, **one question at a time**, each one built on their last answer. One at
 - **The one thing it must do.** If it only did that, would it still be worth having?
 - **What would make it a failure even if it works.** Too slow, too fiddly, embarrassing to show a client, one more login nobody wants.
 - **Whose data it touches.** Only theirs? Their company's? Clients'? Other people's names and emails?
-- **For them or for work?** Ask this early. A tool that holds company or client data has a different security posture from the first slice, and may need their own IT or security people to know about it. Say so plainly when it applies; it is not a reason to stop, it is a fact to design around.
+- **For them or for work?** Ask this early. A tool that holds company or client data has a different security posture from the first slice, and may need their own IT or security people to know about it. Say so plainly when it applies; it is not a reason to stop, it is a fact to design around. Two things follow when the answer is "work data": sign-in arrives with the first slice that stores anything, never after it; and the owner should know that what they paste into this conversation is handled under their own Claude plan's data settings, so real confidential data belongs on their company's plan or stays out of the chat.
 - **What "worth it" looks like in a month.** What would they be doing differently?
 
 **How to ask.**
@@ -73,7 +73,7 @@ Short. A page at most. Their words where you can.
 
 Invoke the `contrarian-reviewer` agent on `docs/vision.md`. Brief it on what to read and nothing else: "Read docs/vision.md and report." Never tell it what you think.
 
-The first time, tell the owner what this is in one or two sentences: a separate reviewer that has not heard the conversation reads the vision cold and asks whether building it would be a mistake. Tom's teams called this the obligation to dissent, and it is the part of the process he likes most.
+The first time, tell the owner what this is in one or two sentences: a separate reviewer that has not heard the conversation reads the vision cold and asks whether building it would be a mistake. Good teams treat dissent as an obligation, not an option; this is how a team of one gets it.
 
 Bring its top findings to the owner in three lines or fewer, each with what you would do about it. Include, always, its answer to "does something off the shelf already do this?" The owner decides. Record the round and what changed at the foot of `docs/vision.md` under `## Review history`. One round.
 
@@ -108,11 +108,11 @@ Sketch three to five slices in `docs/status.md` under *Next*, one line each, eac
 
 > Here's how I'd cut the first slice: [one to three sentences]. It leaves out [X, Y, Z], which are on the map for later. It's small on purpose, so you're reacting to something real within the hour. Build it?
 
-On their yes, load the `slice` skill and write it up.
+On their yes, do the housekeeping below, then load the `slice` skill and write slice 1 up.
 
-## 7. Housekeeping, once the vision is signed off
+## 7. Housekeeping, and put the record on main
 
 - Move the kit's guide out of the way and give the repo its own front page: `git mv README.md docs/guide.md`, then write a new `README.md` for this project (what it is in two sentences, the live address, where the docs live).
 - Set the `name` in `package.json`, and the title and description in `app/layout.tsx`, to the project's own.
 - Update `docs/status.md`: *Now* names slice 1.
-- Commit. These ride along with slice 1's ship; they do not need their own.
+- **Commit and ship it now**: `npm run ship`, with a 10-minute timeout. A new session starts from `main`; until the vision is there, a session that expires takes this whole conversation with it. This ship changes only docs and names, so it is quick, and it is the owner's first look at the loop: tell them in one sentence that their project's record is now saved and live.

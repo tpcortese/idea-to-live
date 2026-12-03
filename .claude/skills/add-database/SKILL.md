@@ -13,7 +13,14 @@ When it does, it is **its own slice**, never a quiet addition to a feature. Tell
 
 > This next piece has to remember things after you close the tab, so it needs a real database. I'd use Neon: it's Postgres, it plugs straight into Vercel, and the free tier covers a project like this. About five clicks from you, then I do the rest.
 
-Neon is Tom's pick and the stack's default. Do not reopen the choice.
+Neon is the stack's default. Do not reopen the choice.
+
+## Whose data, and who can reach it
+
+Before the first table, read *Whose data, and how sensitive* in `docs/architecture.md`.
+
+- **Work, client or other people's data:** sign-in ships in the same slice as the database or before it (skill `add-accounts`). Never a database on a public address with no sign-in, not even for a day. A `.vercel.app` address is unlisted, not private.
+- **The owner's own, non-sensitive data, one user:** the database may come first. Say plainly that anyone with the address can read and write it until sign-in exists, and get a yes.
 
 ## How the pieces fit (explain this once, briefly)
 
@@ -41,15 +48,21 @@ Neon is Tom's pick and the stack's default. Do not reopen the choice.
 ## Rules for every schema change
 
 - A new numbered file, `NNNN-short-name.sql`, one past the highest. Never edit a committed one.
-- Every table that holds a person's data has a `user_id` column, and deleting the user deletes their rows (`on delete cascade`).
-- Additive first. To rename or drop a column: add the new one and ship; move the data and ship; drop the old one in a later slice. A migration that destroys data says so in the slice file, and the owner agreed to it there.
+- Once accounts exist, every table that holds a person's data has a `user_id` column, and deleting the user deletes their rows (`on delete cascade`). Tables created before accounts get `user_id` in the accounts slice's migration, with the existing rows assigned to the owner.
+- Additive first. To rename or drop a column: add the new one and ship; move the data and ship; drop the old one in a later slice. A migration that destroys data says so in the slice file, and the owner agreed to it there. A hook pauses for the owner's approval when you write one; tell them what it will ask and why before you write it.
 - A migration must run on an empty database (`npm run db:local -- --reset` proves it).
 - All queries go through `lib/db.ts`, in server code only, with values as parameters (`$1`), never joined into the SQL string.
 - Log ids and counts, never a row's contents.
 
 ## Shipping a slice with a migration
 
-`npm run ship` as usual. Vercel's build runs `scripts/migrate.mjs` against the live database, then builds. If the migration fails, the build fails and the previous version stays live: read the Vercel build log, write a fixing migration, ship again. After a slice with a migration ships, exercise the feature on the live site yourself before you tell the owner it is live.
+`npm run ship` as usual. Vercel's build runs `scripts/migrate.mjs` against the live database, then builds.
+
+- **The migration fails:** the build fails and the previous version stays live. Read the Vercel build log, write a fixing migration, ship again.
+- **The migration applies and then the build fails:** the database is now ahead of the live code. This is why migrations only add: the old code keeps working against a schema with one more column or table. Fix the build and ship again.
+- **A migration cannot be rolled back** by rolling the site back. Putting the previous deployment live again (skill `ship`) restores the code, never the data.
+
+After a slice with a migration ships, exercise the feature on the live site yourself before you tell the owner it is live.
 
 ## Previews
 
