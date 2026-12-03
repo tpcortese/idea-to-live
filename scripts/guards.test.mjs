@@ -121,6 +121,8 @@ for (const sql of [
   "update notes set body = '';",
   "alter table notes rename column body to text;",
   "alter table notes rename to memos;",
+  "ALTER TABLE notes RENAME body TO text;",
+  'alter table notes rename "body" to "text";',
   "drop view recent_notes;",
   "drop type mood;",
 ]) {
@@ -178,6 +180,23 @@ for (const cmd of [
   "command git push origin main",
   "if true; then git push origin main; fi",
   "find . -maxdepth 2 -delete",
+  "find . -type f -exec rm -rf {} +",
+  "find . -exec rm -r {} \\;",
+  "find . | /usr/bin/xargs rm -rf",
+  "find . -type f -delete",
+  "find . -type d -delete",
+  "find -delete",
+  "find -H . -delete",
+  "find . .next -delete",
+  "/usr/bin/git push origin main",
+  "/usr/bin/git push --force origin x",
+  "/usr/bin/git commit -m x --no-verify",
+  "grep KEY .env.local app",
+  "rg SECRET lib .env.production",
+  "cat .gitignore .env",
+  'bash -c "git push origin main"',
+  "sh -c 'rm -rf .'",
+  'eval "rm -rf ~"',
   "psql -c 'DELETE FROM notes'",
   'psql "$DATABASE_URL" -c "truncate notes"',
   "rm -rf $PWD",
@@ -270,6 +289,15 @@ for (const cmd of [
   "psql -c 'select count(*) from notes'",
   "sudo service postgresql start",
   "time npm run check",
+  "rm -rf *.*",
+  "rm -f *~",
+  "git -C app rm -r --cached .",
+  "grep -rn '.env' app lib docs",
+  "rg -n 'process.env' app",
+  "grep -e '.env.local' -rn docs",
+  "find .next -type f -exec rm -rf {} +",
+  "find . -name '*.tmp' -exec rm -r {} +",
+  'bash -c "npm run check"',
 ]) {
   test(`guard-bash: allows "${cmd}"`, () => assert.equal(bash(cmd), "allow"));
 }
@@ -284,6 +312,9 @@ test("guard-bash: in preview-first mode, shipping asks; checking does not", () =
   assert.equal(bash("npm run-script ship", files), "ask");
   assert.equal(bash("npm --prefix . run ship", files), "ask");
   for (const c of ["./scripts/ship.sh", "scripts/ship.sh", "timeout 600 npm run ship", "time npm run ship", "env CI=1 npm run ship", "npx npm run ship", "CI=1 npm run ship", "(npm run ship)"]) {
+    assert.equal(bash(c, files), "ask", c);
+  }
+  for (const c of ['bash -c "npm run ship"', "/usr/bin/npm run ship", "sh -c 'cd . && npm run ship'", "/bin/bash scripts/ship.sh"]) {
     assert.equal(bash(c, files), "ask", c);
   }
   assert.equal(bash("cat scripts/ship.sh", files), "allow");
