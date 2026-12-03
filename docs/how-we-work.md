@@ -33,7 +33,7 @@ live on the internet                             ── owner opens it and react
 | Reviewer | Runs | Asks |
 |---|---|---|
 | `contrarian-reviewer` | once on the vision; once on each slice file, the ask and the plan together, before it is built; on a diff that grew past its slice | Would building this, this way, be a mistake? |
-| `verifier` | on every slice, after the build, before ship | Is it actually done? |
+| `verifier` | on every slice, after the build, before ship | Is it actually done, and can I break it? |
 | `security-reviewer` | when a slice touches data, accounts, keys, money or outside input: on the plan before the build, and on the diff after it; and in full before the owner shares the link widely | Could someone misuse this? |
 
 One round each. If Claude and a reviewer still disagree after Claude's fixes, the disagreement goes to the owner in one sentence and the owner decides.

@@ -25,7 +25,7 @@ How we work, in full: `docs/how-we-work.md`. It is short. Read it once per sessi
 1. **Vision** (once): draw the idea out, challenge it, sketch the architecture, map the first slices. Skill: `vision`.
 2. **Slice**: one file in `docs/slices/`. The ask (what a person can do, the checks that prove it, what it leaves out) is the owner's. The plan (how it will be built) is written in plan mode and read by the contrarian before any code; on a risky slice the security reviewer reads it too. The owner says yes. Skill: `slice`.
 3. **Build**: on this session's branch, with the tests the slice names.
-4. **Review**: look at the screens yourself (`npm run screens`); then `verifier` always, and `security-reviewer` when the slice touches data, accounts, keys, money or outside input. Fresh contexts; they never see your reasoning.
+4. **Review**: look at the screens yourself (`npm run screens`); then `verifier` always, which checks the work against the slice and then tries to break it; and `security-reviewer` when the slice touches data, accounts, keys, money or outside input. Fresh contexts; they never see your reasoning.
 5. **Ship**: `npm run ship` merges to `main` and waits until the live site serves it. Skill: `ship`.
 6. **React**: the first line of your message is the live link. The owner's reaction decides the next slice.
 
@@ -66,6 +66,7 @@ If the owner asks for a tool you would not choose, say what the existing stack a
 - **Secrets never enter the repo or the chat.** They live in Vercel's environment variables. `.env.example` lists names only.
 - **Every API route says who may call it**: built with `withUser()`, or a first line `// public: <reason>`. **No server actions** (`"use server"`): they are endpoints the route check cannot see. Forms post to a route under `app/api`.
 - **Colors come from the tokens** in `app/globals.css`. Skill: `design-system`. Every screen keeps the standards in the `ui-standards` skill.
+- **A guard ships with a test that makes it fire.** Every new check, validator, limit, error branch or exit code gets a test in the same commit that triggers it, plus the awkward inputs you can think of. A guard that has never failed has never been tested, and the verifier will try the inputs you did not.
 - **Never review your own work.** A reviewer runs in a fresh context and is told what to read, never what to conclude.
 
 ## Things Claude gets wrong here
