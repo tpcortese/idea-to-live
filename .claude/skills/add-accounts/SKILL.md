@@ -35,8 +35,10 @@ Neon Auth's package and setup change between versions. **Read the current quicks
    cp .claude/skills/add-accounts/files/user.ts        lib/auth/user.ts
    cp .claude/skills/add-accounts/files/auth-route.ts  "app/api/auth/[...path]/route.ts"
    cp .claude/skills/add-accounts/files/proxy.ts       proxy.ts
+   mkdir -p app/app && cp .claude/skills/add-accounts/files/private-loading.tsx app/app/loading.tsx
    ```
-   Then build the sign-in and sign-up pages from the quickstart, using the kit and tokens (skill `design-system`) and the `ui-standards` list: labeled fields, a real error sentence for a wrong password, a way back. The quickstart uses server actions for its forms; this repo does not allow them. Post the forms to routes under `app/api/auth/` instead, or use the client SDK.
+   Signed-in pages live under `app/app/` (the proxy guards that path). The `loading.tsx` there is required, not decoration: this app builds with cached components, and a page that reads the session fails `npm run build` unless a loading boundary sits above it.
+   Then build the sign-in and sign-up pages from the quickstart, using the kit and tokens (skill `design-system`) and the `ui-standards` list: labeled fields, a real error sentence for a wrong password, a way back. The quickstart uses server actions for its forms; this repo does not allow them. Use the client SDK, or post the forms to your own routes. Only Neon's catch-all handler is exempt from the route check; any route you write, including under `app/api/auth/`, starts with `// public: <reason>` and validates its input.
 5. **Nothing extra is needed to build here.** These files create the auth client on first use, so `npm run check` and `npm run build` pass in a session that has no auth settings. Real sign-in is tested on the live site: after shipping, sign up, sign out, sign in, and try a private page while signed out.
 6. **Give existing tables an owner.** If the database came first, this slice's migration adds `user_id` to each table that holds a person's data and assigns the existing rows to the owner's new account.
 
@@ -50,7 +52,7 @@ Neon Auth's package and setup change between versions. **Read the current quicks
   });
   ```
 - **No server actions.** A `"use server"` function is an endpoint anyone can call, and it does not pass through the route check. Forms post to a route under `app/api`. `npm run check` fails any file that declares one.
-- **Pages use `currentUser()`.** A page that shows a person's data calls it on the server and sends a signed-out visitor to sign-in.
+- **Pages use `currentUser()`.** A page that shows a person's data lives under `app/app/`, calls it on the server and sends a signed-out visitor to sign-in. Run `npm run build` after adding one; a page outside a loading boundary fails there, not at runtime.
 - **Whose row is it.** Every query for a person's data filters by `user.id` from the session. Never by an id from the URL, the query string or the body alone: load the row, compare its `user_id` to `user.id`, and only then return or change it. Writes and deletes re-check, every call.
 - **A role grants nothing by itself.** If some people may see others' data (a manager, a teammate), that is a relationship stored in the database and checked on the server in one function, never a flag the caller sends.
 - **The proxy is a convenience.** `proxy.ts` sends signed-out visitors to the sign-in page for the paths it lists. It is never the lock; `withUser()` is.

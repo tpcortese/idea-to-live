@@ -72,6 +72,10 @@ test("routes: a server action fails, wherever it lives", () => {
 test("routes: the auth provider's own handler is exempt", () => {
   assert.equal(routes({ "app/api/auth/[...path]/route.ts": "export const GET = pass('GET');\n" }), 0);
 });
+test("routes: a custom route under app/api/auth is not exempt", () => {
+  assert.equal(routes({ "app/api/auth/sign-up/route.ts": "export async function POST() { return new Response(); }\n" }), 1);
+  assert.equal(routes({ "app/api/auth/sign-up/route.ts": "// public: creates an account\nexport async function POST() { return new Response(); }\n" }), 0);
+});
 
 // ---- check-tokens ----------------------------------------------------------
 
@@ -112,6 +116,8 @@ for (const sql of [
   "truncate notes;",
   "delete from notes where created_at < now();",
   "alter table notes alter column body type varchar(10);",
+  "ALTER TABLE notes ALTER body TYPE varchar(10);",
+  "alter table notes alter body set data type int;",
 ]) {
   test(`protect-paths: asks before "${sql}"`, () => {
     assert.equal(hook("protect-paths.mjs", { file_path: "db/migrations/0003-x.sql", content: sql }), "ask");
@@ -131,6 +137,19 @@ for (const cmd of [
   "git commit -m x --no-verify",
   "rm -rf /",
   "rm -rf ~",
+  "rm -rf ./",
+  "rm -rf ~/",
+  "rm -rf /*",
+  "rm -rf ~/*",
+  "rm -rf *",
+  "rm -rf .",
+  "rm -rf ..",
+  'rm -rf "$HOME"',
+  "rm -r -f ./",
+  "rm --recursive --force .",
+  "rm -fr ./*",
+  "cd app && rm -rf ../",
+  "sudo rm -rf /",
   'psql -c "DROP TABLE users"',
   "cat .env.local",
   "cat ./.env.local",
@@ -148,6 +167,10 @@ for (const cmd of [
   "git push -u origin main-ideas",
   "git push origin feature/main.page",
   "rm -rf .next node_modules",
+  "rm -rf ./.next",
+  "rm -rf app/old/*",
+  "rm -f notes.txt",
+  "rm -rf /tmp/scratch",
   "cat .env.example",
   "npm run check",
   "npm run ship",
@@ -160,6 +183,10 @@ test("guard-bash: in preview-first mode, shipping asks; checking does not", () =
   const files = { "docs/status.md": "# Status\n\nLive: https://x.vercel.app\nShipping mode: preview first\n" };
   assert.equal(bash("npm run ship", files), "ask");
   assert.equal(bash("npm run ship -- --check-only", files), "allow");
+  assert.equal(bash("npm run ship -- --check-only && npm run ship", files), "ask");
+  assert.equal(bash("npm run ship -- --verbose --check-only", files), "ask");
+  assert.equal(bash("npm run check && npm run ship", files), "ask");
+  assert.equal(bash("bash scripts/ship.sh", files), "ask");
   assert.equal(bash("npm run ship", { "docs/status.md": "Shipping mode: straight to production\n" }), "allow");
 });
 
@@ -167,7 +194,7 @@ test("guard-bash: in preview-first mode, shipping asks; checking does not", () =
 
 test("ship: an unreachable site exits 3 quickly, never loops to a false failure", () => {
   const dir = project({ "docs/status.md": "# Status\n\nLive: http://127.0.0.1:9\n" });
-  const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "ignore" });
+  const git = (...a) => execFileSync("git", ["-c", "push.negotiate=false", ...a], { cwd: dir, stdio: "ignore" });
   git("init", "-q", "-b", "main");
   git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x");
   git("init", "-q", "--bare", "remote.git");
@@ -181,4 +208,71 @@ test("ship: an unreachable site exits 3 quickly, never loops to a false failure"
   rmSync(dir, { recursive: true, force: true });
   assert.equal(r.status, 3, r.stderr);
   assert.match(r.stderr, /cannot reach/);
+});
+
+test("ship: refuses any option but --check-only", () => {
+  const r = spawnSync("bash", [join(repo, "scripts", "ship.sh"), "--verbose", "--check-only"], { cwd: repo, encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /only option/);
+});
+
+// ---- ship: the security review record --------------------------------------
+
+function branchRepo() {
+  const dir = project({ "docs/slices/01-notes.md": "# 01. Notes\n\n# Review history\n\n2026-01-01 · security-reviewer (diff) @ 0000000 · PASS · an old line\n" });
+  const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "push.negotiate=false", ...a], { cwd: dir, encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  git("add", "-A");
+  git("commit", "-q", "-m", "base");
+  git("init", "-q", "--bare", "remote.git");
+  git("remote", "add", "origin", join(dir, "remote.git"));
+  git("push", "-q", "origin", "main");
+  git("checkout", "-q", "-b", "claude/work");
+  const write = (name, body) => {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), body);
+    git("add", "-A");
+    git("commit", "-q", "-m", name);
+    return git("rev-parse", "--short", "HEAD").trim();
+  };
+  const record = (sha) =>
+    write("docs/slices/01-notes.md", `# 01. Notes\n\n# Review history\n\n2026-01-01 · security-reviewer (diff) @ 0000000 · PASS · an old line\n2026-12-02 · security-reviewer (diff) @ ${sha} · PASS · none\n`);
+  const gate = () => spawnSync("bash", [join(repo, "scripts", "security-record.sh")], { cwd: dir, encoding: "utf8" }).status;
+  return { dir, git, write, record, gate, done: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+test("security record: a change with nothing sensitive needs none", () => {
+  const r = branchRepo();
+  r.write("app/page.tsx", "export default () => null;\n");
+  assert.equal(r.gate(), 0);
+  r.done();
+});
+test("security record: a sensitive change with no record is refused, and an old line does not count", () => {
+  const r = branchRepo();
+  r.write("app/api/notes/route.ts", "export const GET = withUser(async () => new Response());\n");
+  assert.equal(r.gate(), 1);
+  r.done();
+});
+test("security record: a record naming the reviewed commit clears it", () => {
+  const r = branchRepo();
+  const sha = r.write("app/api/notes/route.ts", "export const GET = withUser(async () => new Response());\n");
+  r.record(sha);
+  assert.equal(r.gate(), 0);
+  r.done();
+});
+test("security record: a sensitive change after the reviewed commit needs a new read", () => {
+  const r = branchRepo();
+  const sha = r.write("app/api/notes/route.ts", "export const GET = withUser(async () => new Response());\n");
+  r.record(sha);
+  r.write("lib/db.ts", "export const x = 1;\n");
+  assert.equal(r.gate(), 1);
+  r.done();
+});
+test("security record: naming a commit that is already on main does not count", () => {
+  const r = branchRepo();
+  const base = r.git("rev-parse", "--short", "origin/main").trim();
+  r.write("db/migrations/0001-notes.sql", "create table notes (id serial primary key);\n");
+  r.record(base);
+  assert.equal(r.gate(), 1);
+  r.done();
 });

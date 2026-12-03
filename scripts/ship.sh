@@ -52,6 +52,11 @@ poll_live() {
   return 1
 }
 
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "--check-only" ]; }; then
+  echo "ship: the only option is --check-only." >&2
+  exit 1
+fi
+
 if [ "${1:-}" = "--check-only" ]; then
   git fetch -q origin main
   poll_live "$(git rev-parse origin/main)"; exit $?
@@ -78,17 +83,7 @@ if ! git merge --no-edit origin/main; then
   exit 1
 fi
 
-# A slice that touches data, accounts or keys ships with a security review on record.
-sensitive=$(git diff --name-only origin/main...HEAD | grep -E '^(app/api/|lib/auth/|lib/db\.ts$|db/migrations/|proxy\.ts$|scripts/migrate\.mjs$)' || true)
-if [ -n "$sensitive" ]; then
-  reviewed=$(git diff --name-only origin/main...HEAD -- docs/slices | grep -v 'README\.md$' | xargs -r grep -l -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} .*security-reviewer' 2>/dev/null || true)
-  if [ -z "$reviewed" ]; then
-    echo "ship: this change touches code that guards data or access:" >&2
-    echo "$sensitive" | sed 's/^/  /' >&2
-    echo "ship: run the security-reviewer agent, then record its verdict under 'Review history' in the slice file." >&2
-    exit 1
-  fi
-fi
+bash scripts/security-record.sh
 
 git push -u origin "$branch"
 
