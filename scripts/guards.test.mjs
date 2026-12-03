@@ -129,6 +129,23 @@ for (const sql of [
     assert.equal(hook("protect-paths.mjs", { file_path: "db/migrations/0003-x.sql", new_string: sql }), "ask");
   });
 }
+for (const sql of [
+  "alter table notes alter column body drop not null;",
+  "alter table notes alter column body drop default;",
+  "drop policy if exists p on notes; create policy p on notes using (true);",
+  "drop trigger if exists t on notes;",
+  "drop function if exists f();",
+  "comment on table notes is 'we never drop table rows here';",
+  "insert into notes (body) values ('delete from memory');",
+]) {
+  test(`protect-paths: does not ask for "${sql}"`, () => {
+    assert.equal(hook("protect-paths.mjs", { file_path: "db/migrations/0005-x.sql", content: sql }), "allow");
+  });
+}
+test("protect-paths: asks for UPDATE ONLY and ALTER TABLE ONLY ... DROP", () => {
+  assert.equal(hook("protect-paths.mjs", { file_path: "db/migrations/0006-x.sql", content: "update only notes set body = '';" }), "ask");
+  assert.equal(hook("protect-paths.mjs", { file_path: "db/migrations/0006-x.sql", content: "alter table only notes drop body;" }), "ask");
+});
 test("protect-paths: a destructive word inside an SQL comment does not ask", () => {
   assert.equal(hook("protect-paths.mjs", { file_path: "db/migrations/0004-x.sql", content: "-- we will drop table old later\ncreate index i on notes (id);" }), "allow");
 });
@@ -150,6 +167,20 @@ for (const cmd of [
   "cat .env*",
   "cat .env.*",
   "grep KEY .env.production.local",
+  'git push origin "main"',
+  "git push origin HEAD:'main'",
+  "git -C . push origin main",
+  "git -c a=b push --force origin x",
+  "git push --all",
+  "git push --mirror",
+  "psql -c 'DELETE FROM notes'",
+  'psql "$DATABASE_URL" -c "truncate notes"',
+  "rm -rf $PWD",
+  'rm -rf "${PWD}"/',
+  "rm -rf .git",
+  "rm -rf ./.git/",
+  "find . -delete",
+  "find . -name x -delete",
   "git commit -m x --no-verify",
   "rm -rf /",
   "rm -rf ~",
@@ -217,6 +248,18 @@ for (const cmd of [
   "git push origin claude/abc:claude/abc",
   "truncate -s 0 /tmp/log.txt",
   "git log --format=%s",
+  "grep -rn truncate app/",
+  "grep -rn 'truncate w-full' app/",
+  "git commit -m 'Truncate long titles at 40 characters'",
+  "git commit -m 'Drop index page from the nav'",
+  "git commit -m 'Drop view counter'",
+  "git commit -m 'Explain why git push +ref and .env* are refused'",
+  "git commit -m 'Never push to main'",
+  "grep -n '.env*' .gitignore",
+  "echo '.env*' >> .gitignore",
+  "rm -rf .next/cache",
+  "find . -name '*.log' -newer package.json",
+  "find .next -type f -delete",
 ]) {
   test(`guard-bash: allows "${cmd}"`, () => assert.equal(bash(cmd), "allow"));
 }
@@ -229,6 +272,11 @@ test("guard-bash: in preview-first mode, shipping asks; checking does not", () =
   assert.equal(bash("npm run check && npm run ship", files), "ask");
   assert.equal(bash("bash scripts/ship.sh", files), "ask");
   assert.equal(bash("npm run-script ship", files), "ask");
+  assert.equal(bash("npm --prefix . run ship", files), "ask");
+  assert.equal(bash("node --run ship", files), "ask");
+  assert.equal(bash("cd scripts && bash ship.sh", files), "ask");
+  assert.equal(bash("git commit -m 'ship the header'", files), "allow");
+  assert.equal(bash("npm run check", files), "allow");
   assert.equal(bash("npm run-script ship -- --check-only", files), "allow");
   assert.equal(bash("npm run ship", { "docs/status.md": "Shipping mode: straight to production\n" }), "allow");
 });
@@ -318,4 +366,14 @@ test("security record: naming a commit that is already on main does not count", 
   r.record(base);
   assert.equal(r.gate(), 1);
   r.done();
+});
+
+test("guard-bash: the project's own absolute path counts as the project", () => {
+  const dir = project({});
+  const r = spawnSync("node", [join(repo, ".claude", "hooks", "guard-bash.mjs")], {
+    cwd: dir, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+    input: JSON.stringify({ tool_input: { command: `rm -rf ${dir}` } }),
+  });
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, "deny");
 });

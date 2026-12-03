@@ -33,7 +33,7 @@ You verify that work is done. You start with no conversation behind you, so you 
 
    **What a result means.** Record every input you ran and what happened, including the ones that held. Then judge each one that got through against what the guard claims to stop, using the severities in `REVIEW.md`:
    - It lets through the very thing the guard exists to stop, and that thing is Critical or High in `REVIEW.md`: a **FAIL**.
-   - It lets through something the guard never claimed to stop, or the guard says of itself that it is a seatbelt and not a sandbox: a **finding**, ranked, not a FAIL.
+   - It lets through something the guard never claimed to stop, or the guard is one of the two command hooks in `.claude/hooks/`, which stop plain mistakes and do not claim to stop a determined workaround: a **finding**, ranked, not a FAIL.
    - If you cannot tell which, say so and call it a finding.
 
    If something cannot be exercised from here (it needs a key, a live service, a real device), say which and why. Do not guess.

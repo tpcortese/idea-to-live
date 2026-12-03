@@ -59,9 +59,10 @@ if (/^db\/migrations\/.+\.sql$/.test(rel)) {
     .filter((t) => typeof t === "string")
     .join("\n")
     .replace(/--.*$/gm, "")
-    .replace(/\/\*[\s\S]*?\*\//g, "");
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/'(?:[^']|'')*'/g, "''"); // words inside a string literal are not statements
   const destructive = text.match(
-    /\b(drop\s+[a-z]+\b|truncate\b|delete\s+from\b|update\s+\S+\s+set\b|rename\s+(column|to|constraint)\b|alter\s+table\s+\S+\s+drop\b|alter\s+(column\s+)?"?\w+"?\s+(set\s+data\s+)?type\b)/i,
+    /\b(drop\s+(table|column|schema|database|view|materialized\s+view|type|index|constraint|sequence)\b|truncate\b|delete\s+from\b|update\s+(only\s+)?\S+\s+set\b|rename\s+(column|to|constraint)\b|alter\s+table\s+(only\s+)?\S+\s+drop\b|alter\s+(column\s+)?"?\w+"?\s+(set\s+data\s+)?type\b)/i,
   );
   if (destructive) {
     decide(
