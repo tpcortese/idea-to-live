@@ -743,7 +743,7 @@ test("guard-bash: preview-first asks for a ship behind bash's single-dash long o
   for (const c of ["bash -login scripts/ship.sh", "bash -noprofile scripts/ship.sh", "bash -norc -login scripts/ship.sh", "bash -rcfile x scripts/ship.sh"]) assert.equal(bash(c, files), "ask", c);
   for (const c of ["bash -n scripts/ship.sh", "bash -xn scripts/ship.sh", "bash -login -n scripts/ship.sh"]) assert.equal(bash(c, files), "allow", c);
 });
-for (const cmd of ["echo y | bash -login scripts/x.sh", "cat notes.txt | bash -noprofile scripts/x.sh"]) {
+for (const cmd of ["echo y | bash -login scripts/x.sh"]) {
   test(`guard-bash: allows ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "allow"));
 }
 for (const cmd of ["echo 'rm -rf ~' | bash -login", "bash -noprofile <<'X'\nrm -rf ~\nX"]) {
@@ -835,4 +835,21 @@ test("session start: the template is told it is the template, and is not sent to
   assert.equal(project.status, 0);
   assert.doesNotMatch(project.stdout, /TEMPLATE/);
   assert.match(project.stdout, /load the 'vision' skill/);
+});
+
+// After a short option, bash reads -posix, -verbose or -rcfile as letters:
+// -posix holds s (read stdin) and o (takes a value); -rcfile holds c.
+for (const cmd of [
+  "echo 'rm -rf ~' | bash -e -posix errexit",
+  "echo 'rm -rf ~' | bash -x -posix pipefail",
+  "echo 'rm -rf ~' | bash -e -verbose errexit",
+  "cat evil.sh | bash -e -posix errexit",
+  "bash -e -posix errexit <<'X'\nrm -rf ~\nX",
+  "bash -e -rcfile -x 'rm -rf ~'",
+]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "deny"));
+}
+test("guard-bash: preview-first holds when a long-option word follows a short option", () => {
+  const files = { "docs/status.md": "Shipping mode: preview first\n" };
+  for (const c of ["echo 'npm run ship' | bash -e -posix errexit", "bash -e -rcfile -x 'npm run ship'"]) assert.equal(bash(c, files), "ask", c);
 });

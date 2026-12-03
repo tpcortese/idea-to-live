@@ -33,7 +33,7 @@
 // dash's sh -cs; /dev/./stdin; abbreviated xargs long options and wrappers
 // inside xargs; wrappers' long options; ksh and busybox sh;
 // `bash -posix -c -- '...'`; xargs items from a group, $( ), printf formats or
-// a file; `bash -login scripts/ship.sh` skipping the preview-first ask. Each
+// a file. Each
 // is a small rule; together they are a shell parser. The rule since the
 // Bugbot rounds on PRs #5-#10: fix a finding only if it is a regression (an
 // earlier version refused it and this one does not); leave the rest here.
@@ -238,9 +238,10 @@ function lex(source, from, untilParen) {
 // A command's name without its folder: /usr/bin/git -> git.
 const nameOf = (w) => (w?.text ?? "").replace(/^.*\//, "");
 const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
-// bash's long options, which it also accepts with one dash: `bash -login` is
-// --login, not -l -o -g -i -n. Read as letters, -login and -noprofile would
-// contain n (check syntax only) and o (takes a value).
+// bash's long options, which it also accepts with one dash before any short
+// option: `bash -login` is --login, not -l -o -g -i -n. Used only where it adds
+// a preview-first ask (so -login is not taken for -n); the option reader above
+// keeps reading such words as letters, because after a short option bash does.
 const SHELL_LONG = /^--?(login|noprofile|norc|posix|verbose|version|help|debugger|dump-strings|dump-po-strings|restricted|noediting|pretty-print|rcfile|init-file)$/;
 const KEYWORDS = new Set(["then", "do", "else", "elif", "if", "while", "until", "!", "{", "}", "fi", "done", "esac"]);
 
@@ -324,8 +325,8 @@ function shellArgs(args) {
   while (i < args.length) {
     const t = args[i].text;
     if (t === "--" || t === "-") { i += 1; break; }
-    if (/^--?(rcfile|init-file)$/.test(t)) { i += 2; continue; }
-    if (/^--[\w-]+$/.test(t) || SHELL_LONG.test(t)) { i += 1; continue; }
+    if (/^--(rcfile|init-file)$/.test(t)) { i += 2; continue; }
+    if (/^--[\w-]+$/.test(t)) { i += 1; continue; }
     const m = t.match(/^([-+])([a-zA-Z]+)$/);
     if (!m) break;
     if (m[1] === "-" && m[2].includes("c")) c = true;
