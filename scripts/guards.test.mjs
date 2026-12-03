@@ -735,3 +735,17 @@ for (const cmd of [
 test("guard-bash: preview-first holds when tee is fed the ship command", () => {
   assert.notEqual(bash("echo ls | tee <<<'npm run ship' | bash", { "docs/status.md": "Shipping mode: preview first\n" }), "allow");
 });
+
+// PHI-24: bash takes its long options with one dash. -login and -noprofile are
+// not -n (check syntax only), so a ship behind them still asks.
+test("guard-bash: preview-first asks for a ship behind bash's single-dash long options", () => {
+  const files = { "docs/status.md": "Shipping mode: preview first\n" };
+  for (const c of ["bash -login scripts/ship.sh", "bash -noprofile scripts/ship.sh", "bash -norc -login scripts/ship.sh", "bash -rcfile x scripts/ship.sh"]) assert.equal(bash(c, files), "ask", c);
+  for (const c of ["bash -n scripts/ship.sh", "bash -xn scripts/ship.sh", "bash -login -n scripts/ship.sh"]) assert.equal(bash(c, files), "allow", c);
+});
+for (const cmd of ["echo y | bash -login scripts/x.sh", "cat notes.txt | bash -noprofile scripts/x.sh"]) {
+  test(`guard-bash: allows ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "allow"));
+}
+for (const cmd of ["echo 'rm -rf ~' | bash -login", "bash -noprofile <<'X'\nrm -rf ~\nX"]) {
+  test(`guard-bash: refuses ${JSON.stringify(cmd)}`, () => assert.equal(bash(cmd), "deny"));
+}

@@ -238,6 +238,10 @@ function lex(source, from, untilParen) {
 // A command's name without its folder: /usr/bin/git -> git.
 const nameOf = (w) => (w?.text ?? "").replace(/^.*\//, "");
 const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
+// bash's long options, which it also accepts with one dash: `bash -login` is
+// --login, not -l -o -g -i -n. Read as letters, -login and -noprofile would
+// contain n (check syntax only) and o (takes a value).
+const SHELL_LONG = /^--?(login|noprofile|norc|posix|verbose|version|help|debugger|dump-strings|dump-po-strings|restricted|noediting|pretty-print|rcfile|init-file)$/;
 const KEYWORDS = new Set(["then", "do", "else", "elif", "if", "while", "until", "!", "{", "}", "fi", "done", "esac"]);
 
 // Takes wrappers off the front: VAR=x, sudo -u root, env -i A=b, time,
@@ -320,8 +324,8 @@ function shellArgs(args) {
   while (i < args.length) {
     const t = args[i].text;
     if (t === "--" || t === "-") { i += 1; break; }
-    if (/^--(rcfile|init-file)$/.test(t)) { i += 2; continue; }
-    if (/^--[\w-]+$/.test(t)) { i += 1; continue; }
+    if (/^--?(rcfile|init-file)$/.test(t)) { i += 2; continue; }
+    if (/^--[\w-]+$/.test(t) || SHELL_LONG.test(t)) { i += 1; continue; }
     const m = t.match(/^([-+])([a-zA-Z]+)$/);
     if (!m) break;
     if (m[1] === "-" && m[2].includes("c")) c = true;
@@ -530,9 +534,9 @@ function judge(command) {
   {
     let scriptArgs = null;
     if (name === "ship.sh") scriptArgs = texts;
-    else if (SHELLS.has(name) && !flags.some((f) => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(f))) {
+    else if (SHELLS.has(name) && !flags.some((f) => !SHELL_LONG.test(f) && /^-[a-zA-Z]*n[a-zA-Z]*$/.test(f))) {
       // a script file named as an argument; text given to -c was judged above
-      const at = flags.some((f) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(f)) ? -1 : args.findIndex((a) => !/\s/.test(a.text) && nameOf(a) === "ship.sh");
+      const at = flags.some((f) => !SHELL_LONG.test(f) && /^-[a-zA-Z]*c[a-zA-Z]*$/.test(f)) ? -1 : args.findIndex((a) => !/\s/.test(a.text) && nameOf(a) === "ship.sh");
       if (at !== -1) scriptArgs = texts.slice(at + 1);
     } else if (["npm", "pnpm", "yarn", "bun"].includes(name)) {
       // The script is the first plain word after "run". For npm, only what
