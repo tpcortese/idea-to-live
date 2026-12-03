@@ -372,6 +372,10 @@ function judge(command) {
   if (SHELLS.has(name)) {
     const sh = shellArgs(args);
     if (sh.c && args[sh.end]) split(args[sh.end].text).forEach(judge);
+    // And, whatever the option parse says, the word after anything shaped like
+    // -c is judged as a command line: bash accepts spellings such as -posix
+    // and -login that a parser can misread. Reading too much is safe.
+    args.forEach((a, k) => { if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(a.text) && args[k + 1]) split(args[k + 1].text).forEach(judge); });
     if (sh.fromStdin) {
       if (command.stdin) split(command.stdin).forEach(judge);
       if (command.pipedFrom) {
@@ -485,8 +489,12 @@ function judge(command) {
     if (nameOf(inner[0]) === "rm" && recursive(inner.slice(1))) {
       const named = targetsOf(inner.slice(1));
       // Safe only when every target is a named place with the piped name inside it.
-      // Items written on this line are read too: `echo ../.. | xargs -i rm -rf .next/{}` climbs out.
-      const climbs = pipedText(command).texts.some((t) => t.includes(".."));
+      // Items written anywhere on this pipe are read too, through cat or tee:
+      // `echo ../.. | xargs -i rm -rf .next/{}` climbs out. Over-reading only refuses more.
+      let climbs = false;
+      for (let src = command; src; src = src.pipedFrom) {
+        if (src.stdin.includes("..") || (src !== command && src.words.some((x) => x.text.includes("..")))) climbs = true;
+      }
       const anchored = !climbs && placeholder && named.length && named.every((t) => t.includes(placeholder) && !wipes(t.split(placeholder).join("x")) && !wipes(t.split(placeholder)[0] || "."));
       if (!anchored) deny(UNKNOWN_TARGETS);
     } else if (inner.length) judge({ words: inner, stdin: "" });
