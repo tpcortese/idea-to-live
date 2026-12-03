@@ -50,15 +50,31 @@ function wipes(raw) {
   return kept.length === 0; // nothing left: the root, the home folder or the project itself
 }
 
+// The command a part really runs, with what is wrapped around it taken off:
+// VAR=x, sudo, time, timeout 600, env, npx, nohup, "then", an opening bracket.
+function unwrap(part) {
+  let t = part.trim();
+  for (let before = ""; before !== t; ) {
+    before = t;
+    t = t
+      .replace(/^[({!]\s*/, "")
+      .replace(/^(then|do|else|elif)\s+/, "")
+      .replace(/^\w+=\S*\s+/, "")
+      .replace(/^(sudo|command|exec|time|nohup|env|npx)\s+((-\S+|\w+=\S*)\s+)*/, "")
+      .replace(/^timeout\s+(-\S+\s+)*\S+\s+/, "");
+  }
+  return t;
+}
+
 // Each part of a compound command is judged alone, by what it runs. A commit
 // message or a search pattern may mention "drop", "truncate", "main" or
 // ".env*" freely: words are only dangerous to the command that acts on them.
 for (const part of cmd.replace(/\\\n/g, " ").split(/&&|\|\||[;|\n]/)) {
-  const seg = part.trim();
+  const seg = unwrap(part);
   if (!seg) continue;
   const bare = seg.replace(/["']/g, ""); // the same words with the quotes taken off
   const words = seg.split(/\s+/);
-  const isGit = /^(\w+=\S*\s+)*git\b/.test(seg);
+  const isGit = /^git\b/.test(seg);
   const gitVerb = isGit ? (bare.match(/\bgit\s+(?:-[cC]\s+\S+\s+|--\S+\s+)*([a-z-]+)/) ?? [])[1] : undefined;
 
   if (isGit && (gitVerb === "commit" || gitVerb === "push") && /\s--no-verify\b/.test(bare)) {
@@ -84,7 +100,7 @@ for (const part of cmd.replace(/\\\n/g, " ").split(/&&|\|\||[;|\n]/)) {
 
   // Destructive SQL, only where a database client is being run.
   if (/\b(psql|pg_restore|pgcli|neonctl|neon)\b|DATABASE_URL/.test(bare) &&
-      /\b(drop\s+(table|database|schema|view|materialized\s+view|type|index|sequence)\b|truncate\b|delete\s+from\b)/i.test(bare)) {
+      /\b(drop\s+(table|database|schema|view|materialized\s+view|type|index|sequence)\b|truncate\b|delete\s+from\s+\S+\s*($|[;)]))/i.test(bare)) {
     deny("Destructive database statements need the owner's yes in the conversation first, and belong in a numbered migration.");
   }
 
@@ -108,7 +124,9 @@ for (const part of cmd.replace(/\\\n/g, " ").split(/&&|\|\||[;|\n]/)) {
       if (targets.some(wipes)) deny(WIPE);
     }
   }
-  if (/^find\b/.test(bare) && /\s-delete\b/.test(bare) && wipes(words[1] ?? ".")) deny(WIPE);
+  // find <the project> -delete with nothing narrowing it down.
+  if (/^find\b/.test(bare) && /\s-delete\b/.test(bare) && wipes(words[1] ?? ".") &&
+      !/\s-(i?name|i?path|i?regex|type|newer|mtime|mmin|size|empty)\b/.test(bare)) deny(WIPE);
 }
 
 // Preview-first: going live is the owner's call, every time.
@@ -116,11 +134,13 @@ for (const part of cmd.replace(/\\\n/g, " ").split(/&&|\|\||[;|\n]/)) {
 // read-only form is exempt: anything else that reaches the ship script ships.
 // Only the exact read-only form is exempt: anything else that reaches the ship
 // script ships, however it is invoked.
-const CHECK_ONLY = /^(npm\s+run(-script)?\s+ship\s+--\s+--check-only|bash\s+(\.\/)?scripts\/ship\.sh\s+--check-only)$/;
+const CHECK_ONLY = /^(npm\s+run(-script)?\s+ship\s+--\s+--check-only|(bash\s+)?(\.\/)?scripts\/ship\.sh\s+--check-only)$/;
+const SHIPS = /^((npm|pnpm|yarn|node|bash|sh)\b.*\bship(\.sh)?(\s|$|[)}])|(\.\/)?(scripts\/)?ship\.sh(\s|$|[)}]))/;
 const ships = cmd
+  .replace(/\\\n/g, " ")
   .split(/&&|\|\||[;|\n]/)
-  .map((part) => part.trim())
-  .some((part) => /^(\w+=\S*\s+)*(npm|pnpm|yarn|node|bash|sh)\b.*\bship(\.sh)?(\s|$)/.test(part) && !CHECK_ONLY.test(part));
+  .map(unwrap)
+  .some((part) => SHIPS.test(part) && !CHECK_ONLY.test(part));
 if (ships) {
   let status = "";
   try {

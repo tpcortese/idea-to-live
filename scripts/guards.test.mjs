@@ -173,6 +173,11 @@ for (const cmd of [
   "git -c a=b push --force origin x",
   "git push --all",
   "git push --mirror",
+  "sudo git push --force origin x",
+  "time git push origin main",
+  "command git push origin main",
+  "if true; then git push origin main; fi",
+  "find . -maxdepth 2 -delete",
   "psql -c 'DELETE FROM notes'",
   'psql "$DATABASE_URL" -c "truncate notes"',
   "rm -rf $PWD",
@@ -180,7 +185,6 @@ for (const cmd of [
   "rm -rf .git",
   "rm -rf ./.git/",
   "find . -delete",
-  "find . -name x -delete",
   "git commit -m x --no-verify",
   "rm -rf /",
   "rm -rf ~",
@@ -260,6 +264,12 @@ for (const cmd of [
   "rm -rf .next/cache",
   "find . -name '*.log' -newer package.json",
   "find .next -type f -delete",
+  "find . -name '*.log' -delete",
+  "find . -name .DS_Store -delete",
+  'psql "$DATABASE_URL" -c "delete from notes where body = \'test\'"',
+  "psql -c 'select count(*) from notes'",
+  "sudo service postgresql start",
+  "time npm run check",
 ]) {
   test(`guard-bash: allows "${cmd}"`, () => assert.equal(bash(cmd), "allow"));
 }
@@ -273,6 +283,12 @@ test("guard-bash: in preview-first mode, shipping asks; checking does not", () =
   assert.equal(bash("bash scripts/ship.sh", files), "ask");
   assert.equal(bash("npm run-script ship", files), "ask");
   assert.equal(bash("npm --prefix . run ship", files), "ask");
+  for (const c of ["./scripts/ship.sh", "scripts/ship.sh", "timeout 600 npm run ship", "time npm run ship", "env CI=1 npm run ship", "npx npm run ship", "CI=1 npm run ship", "(npm run ship)"]) {
+    assert.equal(bash(c, files), "ask", c);
+  }
+  assert.equal(bash("cat scripts/ship.sh", files), "allow");
+  assert.equal(bash("./scripts/ship.sh --check-only", files), "allow");
+  assert.equal(bash("timeout 600 npm run ship -- --check-only", files), "allow");
   assert.equal(bash("node --run ship", files), "ask");
   assert.equal(bash("cd scripts && bash ship.sh", files), "ask");
   assert.equal(bash("git commit -m 'ship the header'", files), "allow");
