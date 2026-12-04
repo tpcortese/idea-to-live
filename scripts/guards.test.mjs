@@ -415,6 +415,63 @@ test("security record: naming a commit that is already on main does not count", 
   r.done();
 });
 
+// ---- check-spelling --------------------------------------------------------
+
+test("check-spelling: flags each family of British spelling, with file and line", () => {
+  const r = runScript("check-spelling.mjs", {
+    "app/page.tsx": 'export default () => <p>Pick a colour</p>;\n',
+    "components/Nav.tsx": "// Organised by date\n",
+    "lib/x.ts": 'export const s = "Visit the centre";\n',
+    "docs/notes.md": "One\nThe labelled field\n",
+    ".claude/skills/a/SKILL.md": "A licence, a grey box, whilst waiting, the catalogue, a programme.\n",
+    "README.md": "We ANALYSED it and will prioritise it.\n",
+  });
+  assert.equal(r.status, 1);
+  for (const f of ["app/page.tsx:1  colour", "components/Nav.tsx:1  Organised", "lib/x.ts:1  centre", "docs/notes.md:2  labelled",
+    ".claude/skills/a/SKILL.md:1  licence", "grey", "whilst", "catalogue", "programme", "README.md:1  ANALYSED", "prioritise"]) {
+    assert.match(r.stderr, new RegExp(f), f);
+  }
+});
+test("check-spelling: American forms and look-alikes pass", () => {
+  const r = runScript("check-spelling.mjs", {
+    "app/page.tsx": 'export default () => <p>Pick a color. Organize, center, labeled, license, gray, while.</p>;\n',
+    "docs/a.md": "Sunrise, otherwise, the premise, exercise, advise, summaries, categories, analysis, analyses, emphasis, an hour, a cancellation, a parameter, fulfill, a greyhound, metric, centered, defense, travelers, licensed, honest, flour.\n",
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /spelling: ok/);
+});
+test("check-spelling: code in Markdown is skipped; the same word in a code file is not", () => {
+  const ok = runScript("check-spelling.mjs", { "docs/a.md": "Set `colour: true`.\n\n```js\nconst colour = 1;\n```\n" });
+  assert.equal(ok.status, 0, ok.stderr);
+  const bad = runScript("check-spelling.mjs", { "lib/a.ts": "const s = `colour`;\n" });
+  assert.equal(bad.status, 1);
+});
+test("check-spelling: a fence never closed does not hide the rest of the file", () => {
+  const r = runScript("check-spelling.mjs", { "docs/a.md": "```\nThe colour of it\n" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /docs\/a\.md:2  colour/);
+});
+test("check-spelling: an unbalanced backtick does not hide the word", () => {
+  const r = runScript("check-spelling.mjs", { "docs/a.md": "A `colour here\n" });
+  assert.equal(r.status, 1);
+});
+test("check-spelling: the marker clears its own line and no other", () => {
+  const r = runScript("check-spelling.mjs", { "docs/a.md": "The Centre Pompidou <!-- spelling-ok -->\nThe centre of town\n" });
+  assert.equal(r.status, 1);
+  assert.doesNotMatch(r.stderr, /a\.md:1/);
+  assert.match(r.stderr, /a\.md:2  centre/);
+});
+test("check-spelling: tests, node_modules, scripts and other folders are not read", () => {
+  const r = runScript("check-spelling.mjs", {
+    "lib/x.test.ts": "// colour\n",
+    "app/node_modules/p/index.js": "// colour\n",
+    "scripts/a.mjs": "// colour\n",
+    "public/a.md": "colour\n",
+    "app/styles.css": "/* colour */\n",
+  });
+  assert.equal(r.status, 0, r.stderr);
+});
+
 // ---- ship: the pull request's title ----------------------------------------
 
 function title(r, base = "origin/main") {

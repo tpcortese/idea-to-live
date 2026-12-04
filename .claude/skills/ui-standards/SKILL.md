@@ -47,8 +47,8 @@ Most first looks at the live link happen on a phone. Check every screen at 390px
 
 ## Words
 
-- Sentence case everywhere. Second person. Plain verbs on buttons: "Save report", not "Submit".
-- No sentence built by gluing variables together; dates, numbers, and "3 minutes ago" go through `Intl`.
+- Sentence case everywhere. Second person. Plain verbs on buttons: "Save report," not "Submit."
+- No sentence built by gluing variables together; dates, numbers, and "3 minutes ago" go through `Intl`. Dates use the app's format: the *Dates* line in `docs/design.md`, or the default in the `writing-style` skill's `grammar.md` until the owner picks one.
 - The same thing has the same name on every screen.
 
 ## Not here
