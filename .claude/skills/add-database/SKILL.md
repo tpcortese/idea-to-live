@@ -1,6 +1,6 @@
 ---
 name: add-database
-description: Add Neon Postgres when the app first needs to remember something across visits or between people, and make every later schema change safely. Use for the database slice, and before adding or altering a table, column or index.
+description: Add Neon Postgres when the app first needs to remember something across visits or between people, and make every later schema change safely. Use for the database slice, and before adding or altering a table, column, or index.
 ---
 
 # Add a database (Neon Postgres)
@@ -19,7 +19,7 @@ Neon is the stack's database, and the place to look first for anything data-shap
 
 Before the first table, read *Whose data, and how sensitive* in `docs/architecture.md`.
 
-- **Work, client or other people's data:** sign-in ships in the same slice as the database or before it (skill `add-accounts`). Never a database on a public address with no sign-in, not even for a day. A `.vercel.app` address is unlisted, not private.
+- **Work, client, or other people's data:** sign-in ships in the same slice as the database or before it (skill `add-accounts`). Never a database on a public address with no sign-in, not even for a day. A `.vercel.app` address is unlisted, not private.
 - **The owner's own, non-sensitive data, one user:** the database may come first. Say plainly that anyone with the address can read and write it until sign-in exists, and get a yes.
 
 ## How the pieces fit (explain this once, briefly)

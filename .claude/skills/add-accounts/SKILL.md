@@ -7,7 +7,7 @@ description: Add sign-in with Neon Auth when the app first needs to know who som
 
 ## First: does this slice need sign-in?
 
-Sign-in is for when the app must tell people apart, or must keep strangers out: private data, saved work per person, anything only some people may see. A tool that stores nothing sensitive and has one user can stay on an unlisted address for a slice or two. Anything that holds work, client or other people's data gets sign-in in the same slice as its database, never after (skill `add-database`, *Whose data*). Neon Auth keeps its users in the same Neon project as the database, so the two are set up together.
+Sign-in is for when the app must tell people apart, or must keep strangers out: private data, saved work per person, anything only some people may see. A tool that stores nothing sensitive and has one user can stay on an unlisted address for a slice or two. Anything that holds work, client, or other people's data gets sign-in in the same slice as its database, never after (skill `add-database`, *Whose data*). Neon Auth keeps its users in the same Neon project as the database, so the two are set up together.
 
 Tell the owner in a sentence why now, and ask the one product question that shapes it: **who is allowed to sign up?** Anyone, only people they invite, or only addresses at their company's domain. Open sign-up is rarely what an internal tool wants.
 
@@ -15,7 +15,7 @@ Tell the owner in a sentence why now, and ask the one product question that shap
 
 Explain this once; it is the idea the whole skill rests on.
 
-- **Who are you?** Sign-in answers this. Neon Auth handles passwords, sessions and cookies so this repo does not.
+- **Who are you?** Sign-in answers this. Neon Auth handles passwords, sessions, and cookies so this repo does not.
 - **What may you see?** Sign-in does not answer this. Knowing someone is signed in says nothing about whose data they may read. Every query answers it, by filtering on the signed-in person's own id.
 
 Most real leaks in small apps are the second question left unanswered.
@@ -52,8 +52,8 @@ Neon Auth's package and setup change between versions. **Read the current quicks
   });
   ```
 - **No server actions.** A `"use server"` function is an endpoint anyone can call, and it does not pass through the route check. Forms post to a route under `app/api`. `npm run check` fails any file that declares one.
-- **Pages use `currentUser()`.** A page that shows a person's data lives under `app/app/`, calls it on the server and sends a signed-out visitor to sign-in. Run `npm run build` after adding one; a page outside a loading boundary fails there, not at runtime.
-- **Whose row is it.** Every query for a person's data filters by `user.id` from the session. Never by an id from the URL, the query string or the body alone: load the row, compare its `user_id` to `user.id`, and only then return or change it. Writes and deletes re-check, every call.
+- **Pages use `currentUser()`.** A page that shows a person's data lives under `app/app/`, calls it on the server, and sends a signed-out visitor to sign-in. Run `npm run build` after adding one; a page outside a loading boundary fails there, not at runtime.
+- **Whose row is it.** Every query for a person's data filters by `user.id` from the session. Never by an id from the URL, the query string, or the body alone: load the row, compare its `user_id` to `user.id`, and only then return or change it. Writes and deletes re-check, every call.
 - **A role grants nothing by itself.** If some people may see others' data (a manager, a teammate), that is a relationship stored in the database and checked on the server in one function, never a flag the caller sends.
 - **The proxy is a convenience.** `proxy.ts` sends signed-out visitors to the sign-in page for the paths it lists. It is never the lock; `withUser()` is.
 - **Test the boundary.** For each new route, a test proves that a signed-out caller gets 401 and that user A cannot read user B's row. Write it by breaking the check once and watching the test go red.

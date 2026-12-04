@@ -1,6 +1,6 @@
 ---
 name: ui-standards
-description: The standards every screen keeps, whatever it looks like. Load when writing a slice that shows anything to a person (the standards become its checks), while building any page, form or component, and when reviewing one.
+description: The standards every screen keeps, whatever it looks like. Load when writing a slice that shows anything to a person (the standards become its checks), while building any page, form, or component, and when reviewing one.
 ---
 
 # UI standards
@@ -43,12 +43,12 @@ Most first looks at the live link happen on a phone. Check every screen at 390px
 - Full-height layouts use `100dvh` (an app shell) or `100svh` (a first screen), not `100vh`, which is taller than the visible screen on a phone.
 - Content clears the notch and the home bar: `viewport-fit=cover` with `env(safe-area-inset-*)` padding on pinned bars.
 - Inputs ask for the right keyboard: `type="email"`, `inputmode="numeric"`, and so on.
-- **Look before you ship.** `npm run screens -- /path` screenshots the built app at phone and laptop width into `.screens/`; open the PNGs and look. It catches overflow, cut-off text and missing states. It does not catch what only a real phone shows (sticky hover, the keyboard covering a field, the notch), and it shows the light theme only. Say which of those you could not verify and ask the owner to check on their own phone; that is what the live link is for.
+- **Look before you ship.** `npm run screens -- /path` screenshots the built app at phone and laptop width into `.screens/`; open the PNGs and look. It catches overflow, cut-off text, and missing states. It does not catch what only a real phone shows (sticky hover, the keyboard covering a field, the notch), and it shows the light theme only. Say which of those you could not verify and ask the owner to check on their own phone; that is what the live link is for.
 
 ## Words
 
 - Sentence case everywhere. Second person. Plain verbs on buttons: "Save report", not "Submit".
-- No sentence built by gluing variables together; dates, numbers and "3 minutes ago" go through `Intl`.
+- No sentence built by gluing variables together; dates, numbers, and "3 minutes ago" go through `Intl`.
 - The same thing has the same name on every screen.
 
 ## Not here
