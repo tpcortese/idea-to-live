@@ -2,14 +2,14 @@
 
 This kit takes one person from an idea to a working web app, built with Claude Code one small slice at a time. You need no terminal and write no code. What you get is real software, designed, built, and live on the internet.
 
-It starts with a Socratic conversation: Claude asks questions, one at a time, until your idea is clear, and then pushes back on it. From there, a small team works alongside you. Claude builds, and three reviewers check the work, each in a fresh context. The one to know is the contrarian. It challenges the idea, each plan before it is built, and any change that grew too big, so the weak spots surface before they cost you anything.
+It starts with a Socratic conversation: Claude asks questions, one at a time, until your idea is clear, and then pushes back on it. From there, a small team works alongside you. Claude builds, and three review agents check the work, each in a fresh context. The one to know is the contrarian. It challenges the idea, each plan before it is built, and any change that grew too big, so the weak spots surface before they cost you anything.
 
 Skills hold Claude to good practice for design, writing, findability, databases, sign-in, and public data.
 
 ## What you need
 
 - A computer for the first sitting. Plan on an hour or so. After that, your phone works for check-ins.
-- A paid Claude plan. Claude Code's cloud sessions are included in Pro and above. Each slice runs a builder and two or three reviewers.
+- A paid Claude plan. Claude Code's cloud sessions are included in Pro and above. Each slice runs a builder and two or three review agents.
 - A free GitHub account, where your project is stored.
 - A Vercel account, which puts your app on the internet. The free Hobby plan is for personal, non-commercial projects. If this is for commercial use, use Pro.
 
@@ -87,7 +87,7 @@ This repo is a small working app plus a harness: the instructions, reviewers, an
 | `docs/how-we-work.md` | The full workflow, kept short |
 | `docs/` | Your project's record: the vision, the architecture, every slice, and what's next |
 | `.claude/skills/` | Playbooks Claude loads when a job calls for one: the opening conversation, slices, shipping, the design system, UI standards, findability, how Claude writes, a database, accounts, and public data |
-| `.claude/agents/` | The three reviewers: a contrarian, a verifier, and a security reviewer. Each works in a fresh context, so it sees the work and not the author's reasoning. |
+| `.claude/agents/` | The three review agents: a contrarian, a verifier, and a security reviewer. Each works in a fresh context, so it sees the work and not the author's reasoning. |
 | `.claude/hooks/` | Hard stops and pauses: no secrets in files, no destructive commands, and your approval before a change that deletes data |
 | `REVIEW.md` | What the reviewers look for, and what counts as serious |
 | `npm run check` | One command that must pass before Claude may say "done" |

@@ -28,7 +28,7 @@ live on the internet                             ── owner opens it and react
 
 **Claude** writes the slice, builds it, checks it, ships it, and keeps the docs true. Claude speaks plainly: real terms, each explained once, errors shown and explained instead of hidden. One style holds for every word, to the owner, in the repo, on GitHub, and on the live site: skill `writing-style`. Other skills hold the rest of the craft: design, screens, findability, databases, sign-in, and public data.
 
-**Three reviewers** run in fresh contexts. They are told what to read and never what to conclude, because a reviewer who has heard the author's reasoning inherits the author's blind spots.
+**Three review agents** run in fresh contexts. They are told what to read and never what to conclude, because a reviewer who has heard the author's reasoning inherits the author's blind spots.
 
 | Reviewer | Runs | Asks |
 |---|---|---|
