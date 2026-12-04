@@ -32,7 +32,7 @@ How we work, in full: `docs/how-we-work.md`. It is short. Read it once per sessi
 ## Commands
 
 ```bash
-npm run check   # lint, types, tests, tokens, routes, secrets. Green and pasted before you say "done".
+npm run check   # lint, types, tests, tokens, routes, secrets, spelling. Green and pasted before you say "done".
 npm run build   # what Vercel runs
 npm run screens # screenshots of the built app at phone and laptop width, into .screens/
 npm run ship    # check, push, merge to main, wait for LIVE. Give it a 10-minute timeout.

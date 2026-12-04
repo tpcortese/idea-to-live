@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -413,6 +413,124 @@ test("security record: naming a commit that is already on main does not count", 
   r.record(base);
   assert.equal(r.gate(), 1);
   r.done();
+});
+
+// ---- check-spelling --------------------------------------------------------
+
+test("check-spelling: flags each family of British spelling, with file and line", () => {
+  const r = runScript("check-spelling.mjs", {
+    "app/page.tsx": 'export default () => <p>Pick a colour</p>;\n',
+    "components/Nav.tsx": "// Organised by date\n",
+    "lib/x.ts": 'export const s = "Visit the centre";\n',
+    "docs/notes.md": "One\nThe labelled field\n",
+    ".claude/skills/a/SKILL.md": "A licence, a grey box, whilst waiting, the catalogue, a programme.\n",
+    "README.md": "We ANALYSED it and will prioritise it.\n",
+  });
+  assert.equal(r.status, 1);
+  for (const f of ["app/page.tsx:1  colour", "components/Nav.tsx:1  Organised", "lib/x.ts:1  centre", "docs/notes.md:2  labelled",
+    ".claude/skills/a/SKILL.md:1  licence", "grey", "whilst", "catalogue", "programme", "README.md:1  ANALYSED", "prioritise"]) {
+    assert.match(r.stderr, new RegExp(f), f);
+  }
+});
+test("check-spelling: American forms and look-alikes pass", () => {
+  const r = runScript("check-spelling.mjs", {
+    "app/page.tsx": 'export default () => <p>Pick a color. Organize, center, labeled, license, gray, while.</p>;\n',
+    "docs/a.md": "Sunrise, otherwise, the premise, exercise, advise, summaries, categories, analysis, analyses, emphasis, an hour, a cancellation, a parameter, fulfill, a greyhound, metric, centered, defense, travelers, licensed, honest, flour.\n",
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /spelling: ok/);
+});
+test("check-spelling: code in Markdown is skipped; the same word in a code file is not", () => {
+  const ok = runScript("check-spelling.mjs", { "docs/a.md": "Set `colour: true`.\n\n```js\nconst colour = 1;\n```\n" });
+  assert.equal(ok.status, 0, ok.stderr);
+  const bad = runScript("check-spelling.mjs", { "lib/a.ts": "const s = `colour`;\n" });
+  assert.equal(bad.status, 1);
+});
+test("check-spelling: a fence never closed does not hide the rest of the file", () => {
+  const r = runScript("check-spelling.mjs", { "docs/a.md": "```\nThe colour of it\n" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /docs\/a\.md:2  colour/);
+});
+test("check-spelling: an unbalanced backtick does not hide the word", () => {
+  const r = runScript("check-spelling.mjs", { "docs/a.md": "A `colour here\n" });
+  assert.equal(r.status, 1);
+});
+test("check-spelling: the marker clears its own line and no other", () => {
+  const r = runScript("check-spelling.mjs", { "docs/a.md": "The Centre Pompidou <!-- spelling-ok -->\nThe centre of town\n" });
+  assert.equal(r.status, 1);
+  assert.doesNotMatch(r.stderr, /a\.md:1/);
+  assert.match(r.stderr, /a\.md:2  centre/);
+});
+test("check-spelling: tests, node_modules, scripts and other folders are not read", () => {
+  const r = runScript("check-spelling.mjs", {
+    "lib/x.test.ts": "// colour\n",
+    "app/node_modules/p/index.js": "// colour\n",
+    "scripts/a.mjs": "// colour\n",
+    "public/a.md": "colour\n",
+    "app/styles.css": "/* colour */\n",
+  });
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test("check-spelling: enrol, the wider -ise stems, and the other gaps are caught", () => {
+  const r = runScript("check-spelling.mjs", { "docs/a.md": "Enrol now. We specialise, synchronise, and localise. A skilful instalment, focussed.\n" });
+  assert.equal(r.status, 1);
+  for (const w of ["Enrol", "specialise", "synchronise", "localise", "skilful", "instalment", "focussed"]) assert.match(r.stderr, new RegExp(`a\\.md:1  ${w}`), w);
+});
+test("check-spelling: a ``` line inside a longer fence does not end it, and prose after the fence is read", () => {
+  const r = runScript("check-spelling.mjs", { "docs/a.md": "````md\n```\nconst colour = 1;\n```\n````\nThe colour in prose\n" });
+  assert.equal(r.status, 1);
+  assert.doesNotMatch(r.stderr, /a\.md:3/);
+  assert.match(r.stderr, /a\.md:6  colour/);
+  const tilde = runScript("check-spelling.mjs", { "docs/a.md": "~~~\n```\ncolour\n~~~\nThe centre\n" });
+  assert.equal(tilde.status, 1);
+  assert.doesNotMatch(tilde.stderr, /a\.md:3/);
+  assert.match(tilde.stderr, /a\.md:5  centre/);
+});
+test("check-spelling: a double-backtick code span is code", () => {
+  const r = runScript("check-spelling.mjs", { "docs/a.md": "Set ``colour: `x` `` and go.\n" });
+  assert.equal(r.status, 0, r.stderr);
+});
+test("check-spelling: the marker counts only as a word of its own, outside code", () => {
+  for (const line of ["Use `spelling-ok`. The colour rule.", "<!-- not-spelling-okay --> The colour rule.", "The colour rule. spelling-ok-ish"]) {
+    const r = runScript("check-spelling.mjs", { "docs/a.md": line + "\n" });
+    assert.equal(r.status, 1, line);
+  }
+  const jsx = runScript("check-spelling.mjs", { "app/page.tsx": "export default () => <p>Centre Pompidou {/* spelling-ok */}</p>;\n" });
+  assert.equal(jsx.status, 0, jsx.stderr);
+});
+test("check-spelling: a folder it cannot read stops the check with a plain message", () => {
+  const dir = project({ "docs/locked/a.md": "colour\n" });
+  chmodSync(dir, 0o755);
+  chmodSync(join(dir, "docs"), 0o755);
+  chmodSync(join(dir, "docs", "locked"), 0o000);
+  const asUser = process.getuid?.() === 0 ? { uid: 65534, gid: 65534 } : {};
+  const r = spawnSync("node", [join(repo, "scripts", "check-spelling.mjs")], { cwd: dir, encoding: "utf8", ...asUser });
+  chmodSync(join(dir, "docs", "locked"), 0o755);
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /spelling: cannot read docs\/locked \(EACCES\)/);
+  assert.doesNotMatch(r.stderr, /at .*node:/);
+});
+test("check-spelling: symlinks are not followed, so a loop or a dangling link cannot crash it", () => {
+  const dir = project({ "docs/a.md": "Fine.\n" });
+  symlinkSync("..", join(dir, "docs", "loop"));
+  symlinkSync(join(dir, "nowhere.md"), join(dir, "docs", "gone.md"));
+  const r = spawnSync("node", [join(repo, "scripts", "check-spelling.mjs")], { cwd: dir, encoding: "utf8" });
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /spelling: ok/);
+});
+test("check-spelling: a file it cannot read stops the check with a plain message", () => {
+  const dir = project({ "docs/a.md": "colour\n" });
+  chmodSync(dir, 0o755);
+  chmodSync(join(dir, "docs", "a.md"), 0o000);
+  // Root reads any file, so as root run the check as an ordinary user.
+  const asUser = process.getuid?.() === 0 ? { uid: 65534, gid: 65534 } : {};
+  const r = spawnSync("node", [join(repo, "scripts", "check-spelling.mjs")], { cwd: dir, encoding: "utf8", ...asUser });
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /spelling: cannot read docs\/a\.md \(EACCES\)/);
 });
 
 // ---- ship: the pull request's title ----------------------------------------

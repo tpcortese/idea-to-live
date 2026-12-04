@@ -12,7 +12,8 @@
     "check:tokens": "node scripts/check-tokens.mjs",
     "check:routes": "node scripts/check-routes.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
-    "check": "npm run lint && npm run typecheck && npm test && npm run check:tokens && npm run check:routes && npm run check:secrets",
+    "check:spelling": "node scripts/check-spelling.mjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run check:tokens && npm run check:routes && npm run check:secrets && npm run check:spelling",
     "ship": "bash scripts/ship.sh",
     "screens": "bash scripts/screens.sh"
   },

@@ -72,6 +72,7 @@ Advice can be forgotten. The rules that matter most are held by code that runs e
 | No secret is written to a file or read from one | a hook, and `npm run check` |
 | A private API route cannot run for a signed-out caller; no server actions | `withUser()`, and `npm run check` |
 | Colors come from the tokens | `npm run check` |
+| Words use American spelling | `npm run check` |
 | Nothing is pushed straight to `main`; no force pushes; no skipped checks | a hook |
 | A committed migration is never edited | a hook |
 | A migration that destroys data waits for the owner's yes | a hook that asks |

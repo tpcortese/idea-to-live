@@ -37,7 +37,7 @@ Then say back what you heard in two sentences, and propose. Do not offer a menu 
 
 **4. Prove it.** Every text and background pair you compose meets WCAG AA contrast: 4.5 to 1 for body text, 3 to 1 for large text and for the edges of controls. Compute it; do not eyeball it. Check both themes. Run the `ui-standards` list on every screen you restyled.
 
-**5. Write it down.** `docs/design.md`: the three words, each token and its job, the type scale, the kit and when to use each piece, and what the system deliberately does not have. A page. This is what keeps slice 9 looking like slice 3.
+**5. Write it down.** `docs/design.md`: the three words, each token and its job, the type scale, the kit and when to use each piece, the *Dates* line (skill `writing-style`), and what the system deliberately does not have. A page. This is what keeps slice 9 looking like slice 3.
 
 **6. Ship it and show before and after** on the live site.
 

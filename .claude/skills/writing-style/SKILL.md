@@ -11,11 +11,11 @@ One voice for every word Claude writes here: on the live site, in the repo, on G
 
 Shape
 
-- **The point goes first.** The answer, the result, or the ask is the first sentence. Context follows, if it is needed at all. "The build is green and the slice is live." "This needs your yes before I build it."
-- **Short.** Write it, then try cutting it in half. If nothing is lost, keep the shorter one.
-- **Lists hold one thing per item**, in parallel form: each item starts the same way (all verbs, or all nouns). Use a list for three or more items; two fit in a sentence.
+- **Put the point first.** The answer, the result, or the ask is the first sentence. Context follows, if it is needed at all. "The build is green and the slice is live." "This needs your yes before I build it."
+- **Keep it short.** Write it, then try cutting it in half. If nothing is lost, keep the shorter one.
+- **Give each list item one thing**, in parallel form: each item starts the same way (all verbs, or all nouns). Use a list for three or more items; two fit in a sentence.
 - **End on the ask, the plan, or the next step.** Never end on a summary of what was just said.
-- **Headings and bold only in long pieces.** A note of a few paragraphs has none.
+- **Save headings and bold for long pieces.** A note of a few paragraphs has none.
 
 Tone
 
@@ -76,7 +76,7 @@ The words strangers read: pages, headings, buttons, form labels, empty and error
 - Sentence case for headings, buttons, and labels: "Save changes," not "Save Changes."
 - A button says what it does: "Send invite," not "Submit" or "OK."
 - Error and empty states follow `ui-standards`: what happened and what to do next, in the app's words.
-- Write dates in full for strangers ("December 4, 2026"); never a form that reads two ways, like 4/12.
+- Dates follow the app's date format: the default in `grammar.md` (*Dates on the site*), until the owner picks another. Never a form that reads two ways, like 4/12.
 - Page titles and descriptions follow the limits in `seo-geo`.
 - None of the "Never" list, especially inflated words; marketing copy is where they creep in.
 
