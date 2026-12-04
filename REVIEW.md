@@ -8,7 +8,7 @@ Passes 1 to 4 read the change against something: the slice, the threat list, the
 
 1. **Correctness.** Does the diff do what its slice file says, and nothing else? Trace the changed path end to end: page, route, library, query. Tests exercise the behavior, not a mock of it.
 2. **Access and data** (in depth when the diff touches `app/api/**`, `lib/auth/**`, `lib/db.ts`, `db/migrations/**`, `proxy.ts`, environment variables, or anything that reads outside input). Every route is built with `withUser()` or declares itself public with a reason that holds. No server actions. Every query for a user's rows filters by that user's id. Values reach SQL as parameters. No secret in the diff, in a log line, or in code that reaches the browser.
-3. **Interface** (when the diff changes what a person sees). Tokens only. The unhappy paths exist: loading, empty, error, signed out. Works at 390px and 1280px, by keyboard, in light and dark. Skill `ui-standards` has the list.
+3. **Interface** (when the diff changes what a person sees). Tokens only. The unhappy paths exist: loading, empty, error, signed out. Works at 390px and 1280px, by keyboard, in light and dark. Skill `ui-standards` has the list. The words follow skill `writing-style`.
 4. **Scope.** A change the slice does not justify is reported, even when it is good.
 5. **Break it.** Read the diff cold and ask one thing: is this code correct on its own terms? Green checks prove the cases the author thought of. Look for the ones they did not, and where you can, run them. The lens:
    - **A failure path that never ran.** Every error branch, timeout, fallback and exit code in the diff: has anything made it fire? An untested failure branch is the likeliest place for a bug, because it only runs when something else has already gone wrong.
@@ -34,7 +34,7 @@ Report only these. Anything else is a nit.
 
 ## Nits
 
-At most three, one line each, labelled `nit:`. Never block on one.
+At most three, one line each, labeled `nit:`. Never block on one.
 
 ## Do not report
 

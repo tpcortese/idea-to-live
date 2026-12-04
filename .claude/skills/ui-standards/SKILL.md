@@ -21,7 +21,7 @@ Before calling a screen done, feed it the awkward data on purpose and look. Fix 
 
 ## Errors speak the app's language
 
-A person never sees a stack trace, an error code alone, or "Something went wrong". They see what happened and what to do: "That file is larger than 10 MB. Try a smaller one." Write the sentence for the person, not the developer. The technical detail goes to the server log, with ids and counts and never the person's own words.
+A person never sees a stack trace, an error code alone, or "Something went wrong." They see what happened and what to do: "That file is larger than 10 MB. Try a smaller one." Write the sentence for the person, not the developer, under the `writing-style` skill. The technical detail goes to the server log, with ids and counts and never the person's own words.
 
 ## Built from real elements
 

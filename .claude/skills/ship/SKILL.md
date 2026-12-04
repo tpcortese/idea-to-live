@@ -7,7 +7,7 @@ description: The road from "built" to "live". Self-check, independent review, me
 
 1. **Check it yourself.** `npm run check` and `npm run build` both pass. Paste the tail of each in your message. Red means not done.
 2. **Look at it.** If the slice changed anything a person sees, run `npm run screens -- <each path you changed>` and open the PNGs it writes to `.screens/`. That is the phone and laptop view of the built app. Fix what looks wrong. If it says there is no browser in this session, say so in your report.
-3. **Commit everything**, including the slice file. The reviewers read commits, not your working tree.
+3. **Commit everything**, including the slice file. The reviewers read commits, not your working tree. Messages follow the `writing-style` skill; the last subject becomes the pull request's title, so it must read on its own.
 4. **Run the reviewers, in fresh contexts.** Tell each what to read, never what to conclude.
    - `verifier`: always.
    - `security-reviewer`: when the diff touches `app/api/**`, `lib/auth/**`, `lib/db.ts`, `db/migrations/**`, `proxy.ts`, environment variables, uploads, an outside API, a model call, payments, or anything that takes input. When unsure, run it. `npm run ship` refuses a diff that touches the first five unless the slice's *Review history* has a line this branch added, `YYYY-MM-DD · security-reviewer (diff) @ <commit> · verdict`, naming the commit the reviewer read, with none of those files changed since. Record the review after it runs, in its own commit. That is a floor, not the whole rule.
