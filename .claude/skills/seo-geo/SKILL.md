@@ -17,6 +17,7 @@ For a page that should be found, two readers matter now: a search crawler, and a
 - A canonical URL.
 - A share image and Open Graph tags, so the link looks intentional when pasted into a message. Built from the design tokens.
 - Alt text on images that inform.
+- The words follow the `writing-style` skill: plain, specific, American English.
 
 ## Site-wide (the share-ready pass)
 

@@ -86,7 +86,7 @@ This repo is a small working app plus a harness: the instructions, reviewers and
 | `CLAUDE.md` | The one page Claude reads at the start of every session |
 | `docs/how-we-work.md` | The workflow, in full. Short |
 | `docs/` | Your project's record: the vision, the architecture, every slice, what's next |
-| `.claude/skills/` | Playbooks Claude loads when a job calls for one: the opening conversation, writing a slice, shipping, the design system, UI standards, findability, adding a database, adding accounts, plugging in public data |
+| `.claude/skills/` | Playbooks Claude loads when a job calls for one: the opening conversation, writing a slice, shipping, the design system, UI standards, findability, how Claude writes, adding a database, adding accounts, plugging in public data |
 | `.claude/agents/` | The three reviewers: a contrarian, a verifier and a security reviewer. Each works in a fresh context, so it sees the work and not the author's reasoning |
 | `.claude/hooks/` | Hard stops and pauses: no secrets in files, no destructive commands, and your approval before a change that deletes data |
 | `REVIEW.md` | What the reviewers look for, and what counts as serious |
