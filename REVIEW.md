@@ -11,11 +11,11 @@ Passes 1 to 4 read the change against something: the slice, the threat list, the
 3. **Interface** (when the diff changes what a person sees). Tokens only. The unhappy paths exist: loading, empty, error, signed out. Works at 390px and 1280px, by keyboard, in light and dark. Skill `ui-standards` has the list. The words follow skill `writing-style`.
 4. **Scope.** A change the slice does not justify is reported, even when it is good.
 5. **Break it.** Read the diff cold and ask one thing: is this code correct on its own terms? Green checks prove the cases the author thought of. Look for the ones they did not, and where you can, run them. The lens:
-   - **A failure path that never ran.** Every error branch, timeout, fallback and exit code in the diff: has anything made it fire? An untested failure branch is the likeliest place for a bug, because it only runs when something else has already gone wrong.
-   - **A rule over a class, tested on examples.** A pattern, validator, filter or guard claims something about every input of a kind. Its tests show a few the author chose. Write three the author did not (odd spacing, quoting, order, case, an empty value, a huge one) and run them.
-   - **An exemption wider than its reason.** A skip, an allowlist, a "public" label, a default: does it cover only the case it was written for, or everything that happens to share a prefix, a folder or a name?
-   - **Two readers of one input.** When two pieces of code parse the same flag, field, path or date, feed both the same awkward value. They must agree.
-   - **Evidence not tied to its subject.** A check that passes because a record, a flag or a line exists: could an old, unrelated or copied one satisfy it?
+   - **A failure path that never ran.** Every error branch, timeout, fallback, and exit code in the diff: has anything made it fire? An untested failure branch is the likeliest place for a bug, because it only runs when something else has already gone wrong.
+   - **A rule over a class, tested on examples.** A pattern, validator, filter, or guard claims something about every input of a kind. Its tests show a few the author chose. Write three the author did not (odd spacing, quoting, order, case, an empty value, a huge one) and run them.
+   - **An exemption wider than its reason.** A skip, an allowlist, a "public" label, a default: does it cover only the case it was written for, or everything that happens to share a prefix, a folder, or a name?
+   - **Two readers of one input.** When two pieces of code parse the same flag, field, path, or date, feed both the same awkward value. They must agree.
+   - **Evidence not tied to its subject.** A check that passes because a record, a flag, or a line exists: could an old, unrelated, or copied one satisfy it?
    - **A limit that fails open.** A cap, a quota or a permission that is read before the action and enforced after it, or that computes to "allowed" when a value is missing.
    - **A template nobody built.** Code meant to be copied or generated: has it been built and run in the shape the instructions tell people to use it?
    - **A test that asserts what the code does.** A test written from the implementation passes on the bug. Read each new test against the slice, not against the code.
