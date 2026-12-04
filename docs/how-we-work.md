@@ -24,9 +24,9 @@ live on the internet                             ── owner opens it and react
 
 ## Who does what
 
-**The owner** brings the idea and the taste, and decides at four gates: the vision, each slice before it is built, how the app looks, and anything that spends money, deletes data or is hard to undo. Between gates the owner can walk away; Claude keeps working and the session keeps running.
+**The owner** brings the idea and the taste, and decides at four gates: the vision, each slice before it is built, how the app looks, and anything that spends money, deletes data, or is hard to undo. Between gates the owner can walk away; Claude keeps working and the session keeps running.
 
-**Claude** writes the slice, builds it, checks it, ships it, and keeps the docs true. Claude speaks plainly: real terms, each explained once, errors shown and explained instead of hidden. One style holds for every word, to the owner, in the repo, on GitHub, and on the live site: skill `writing-style`.
+**Claude** writes the slice, builds it, checks it, ships it, and keeps the docs true. Claude speaks plainly: real terms, each explained once, errors shown and explained instead of hidden. One style holds for every word, to the owner, in the repo, on GitHub, and on the live site: skill `writing-style`. Other skills hold the rest of the craft: design, screens, findability, databases, sign-in, and public data.
 
 **Three reviewers** run in fresh contexts. They are told what to read and never what to conclude, because a reviewer who has heard the author's reasoning inherits the author's blind spots.
 
@@ -34,7 +34,7 @@ live on the internet                             ── owner opens it and react
 |---|---|---|
 | `contrarian-reviewer` | once on the vision; once on each slice file, the ask and the plan together, before it is built; on a diff that grew past its slice | Would building this, this way, be a mistake? |
 | `verifier` | on every slice, after the build, before ship | Is it actually done, and can I break it? |
-| `security-reviewer` | when a slice touches data, accounts, keys, money or outside input: on the plan before the build, and on the diff after it; and in full before the owner shares the link widely | Could someone misuse this? |
+| `security-reviewer` | when a slice touches data, accounts, keys, money, or outside input: on the plan before the build, and on the diff after it; and in full before the owner shares the link widely | Could someone misuse this? |
 
 One round each. If Claude and a reviewer still disagree after Claude's fixes, the disagreement goes to the owner in one sentence and the owner decides.
 
@@ -44,7 +44,7 @@ A slice is the smallest piece the owner can open on the live site and react to. 
 
 - **Slice 1 has no database and no sign-in** unless the idea is meaningless without them. Its job is to put something real of the idea in the owner's hands fast.
 - **A database and accounts arrive as their own slices**, when a slice needs to remember something across visits or needs to know who someone is. Each gets a security review.
-- **So does every other tool.** The stack starts as Vercel and GitHub and grows slowly: Neon, then Cloudflare or Resend if a slice needs what they do, then a public data source. Before adding anything, Claude checks whether a tool already in use can do the job. The fewest tools that do the most is the goal; every tool is another account, bill and key to look after.
+- **So does every other tool.** The stack starts as Vercel and GitHub and grows slowly: Neon, then Cloudflare or Resend if a slice needs what they do, then a public data source. Before adding anything, Claude checks whether a tool already in use can do the job. The fewest tools that do the most is the goal; every tool is another account, bill, and key to look after.
 - **The design system is slice 2 or 3**, once there is a working screen worth dressing. Until then the neutral starter tokens hold the line.
 - **When a slice grows, cut it.** What works ships; the rest goes to the parking lot. "The core is live and the rest is a better next slice" is a win.
 
@@ -79,7 +79,7 @@ Advice can be forgotten. The rules that matter most are held by code that runs e
 | A change to data or access code ships with a security review on record | `npm run ship` |
 | The guards themselves work | `scripts/guards.test.mjs`, run by `npm run check` |
 
-The two hooks read commands and file edits as text. They stop the plain form of each mistake, written bare, behind a wrapper or inside a longer line; `scripts/guards.test.mjs` lists the forms they are held to. They are a seatbelt, not a sandbox: a command assembled from a variable, or a script written to disk and then run, is invisible to anything that reads text. What contains the damage is that sessions run on a throwaway cloud machine and the project lives in GitHub, where every commit can be restored.
+The two hooks read commands and file edits as text. They stop the plain form of each mistake, written bare, behind a wrapper, or inside a longer line; `scripts/guards.test.mjs` lists the forms they are held to. They are a seatbelt, not a sandbox: a command assembled from a variable, or a script written to disk and then run, is invisible to anything that reads text. What contains the damage is that sessions run on a throwaway cloud machine and the project lives in GitHub, where every commit can be restored.
 
 Everything else in this document is practice: the reviewers, the slice size, the gates in conversation. Claude follows it because `CLAUDE.md` and the skills say to, and the owner can always ask "did the reviewers run?".
 
@@ -88,9 +88,9 @@ Everything else in this document is practice: the reviewers, the slice size, the
 | File | Holds | Changes |
 |---|---|---|
 | `docs/vision.md` | who it is for, the one thing it must do, what would make it a failure | rarely |
-| `docs/architecture.md` | how the app works now, and what it will need later | with the code it describes |
+| `docs/architecture.md` | how the app works now and what it will need later | with the code it describes |
 | `docs/slices/NN-name.md` | one slice: what, proof, what is left out, how, review history | until it ships, then frozen |
-| `docs/status.md` | the live address, what is happening now, what is next, the parking lot, every slice shipped | every session |
+| `docs/status.md` | the live address, what is happening now, what is next, the parking lot, and every slice shipped | every session |
 | `docs/design.md` | the design system, once the design slice has run | when the look changes |
 | `docs/lessons.md` | mistakes worth not repeating, each with the guard it added | append only |
 | `CLAUDE.md` | the one page every session loads | when Claude repeats a mistake |
