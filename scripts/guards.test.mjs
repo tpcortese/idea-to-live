@@ -499,6 +499,19 @@ test("check-spelling: the marker counts only as a word of its own, outside code"
   const jsx = runScript("check-spelling.mjs", { "app/page.tsx": "export default () => <p>Centre Pompidou {/* spelling-ok */}</p>;\n" });
   assert.equal(jsx.status, 0, jsx.stderr);
 });
+test("check-spelling: a folder it cannot read stops the check with a plain message", () => {
+  const dir = project({ "docs/locked/a.md": "colour\n" });
+  chmodSync(dir, 0o755);
+  chmodSync(join(dir, "docs"), 0o755);
+  chmodSync(join(dir, "docs", "locked"), 0o000);
+  const asUser = process.getuid?.() === 0 ? { uid: 65534, gid: 65534 } : {};
+  const r = spawnSync("node", [join(repo, "scripts", "check-spelling.mjs")], { cwd: dir, encoding: "utf8", ...asUser });
+  chmodSync(join(dir, "docs", "locked"), 0o755);
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /spelling: cannot read docs\/locked \(EACCES\)/);
+  assert.doesNotMatch(r.stderr, /at .*node:/);
+});
 test("check-spelling: symlinks are not followed, so a loop or a dangling link cannot crash it", () => {
   const dir = project({ "docs/a.md": "Fine.\n" });
   symlinkSync("..", join(dir, "docs", "loop"));

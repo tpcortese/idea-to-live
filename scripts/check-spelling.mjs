@@ -67,7 +67,14 @@ const BRITISH = new RegExp(
 
 // Symlinks are not followed: a link can loop, dangle, or lead out of the repo.
 function* walk(dir) {
-  for (const name of readdirSync(dir)) {
+  let names;
+  try {
+    names = readdirSync(dir);
+  } catch (e) {
+    console.error(`spelling: cannot read ${relative(root, dir)} (${e.code}). Fix its permissions, or move it out of the scanned folders.`);
+    process.exit(1);
+  }
+  for (const name of names) {
     if (SKIP_DIRS.has(name)) continue;
     const p = join(dir, name);
     const st = lstatSync(p);
