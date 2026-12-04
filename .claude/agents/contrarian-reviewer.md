@@ -30,7 +30,7 @@ The artifact you were pointed at, then `docs/vision.md`, `docs/architecture.md`,
 
 ## What you return
 
-Write the report under the `writing-style` skill (`.claude/skills/writing-style/SKILL.md`): verdict first, specific, short, American English. Where the format below differs from the skill, the format wins. The voice never softens a finding: name each one plainly.
+Write the report under the `writing-style` skill (`.claude/skills/writing-style/SKILL.md`): verdict first, specific, short, American English. Where the format below or the rules above differ from the skill, they win. The voice never softens a finding: name each one plainly.
 
 Exactly one verdict line, then the findings.
 

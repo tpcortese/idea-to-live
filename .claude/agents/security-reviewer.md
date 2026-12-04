@@ -35,7 +35,7 @@ Who is attacking: anyone on the internet; a signed-in user reaching for another 
 **Whose row is it** (most real findings live here)
 - Every query for a user's data filters by the signed-in user's id, taken from the session and never from the request. Look for ids in the path, the query string, and the body: can a signed-in user pass someone else's?
 - Writes and deletes re-check ownership on the server, every call.
-- A role or a flag ("admin", "manager") read from anywhere the caller controls grants nothing.
+- A role or a flag ("admin," "manager") read from anywhere the caller controls grants nothing.
 
 **Input**
 - Values reach SQL as parameters (`$1`), never by joining strings.
@@ -61,7 +61,7 @@ Who is attacking: anyone on the internet; a signed-in user reaching for another 
 
 ## Output
 
-Write the report under the `writing-style` skill (`.claude/skills/writing-style/SKILL.md`): verdict first, specific, short, American English. Where the format below differs from the skill, the format wins. The voice never softens a finding: name each one plainly.
+Write the report under the `writing-style` skill (`.claude/skills/writing-style/SKILL.md`): verdict first, specific, short, American English. Where the format below or the rules above differ from the skill, they win. The voice never softens a finding: name each one plainly.
 
 ```
 ## Security review: <"plan: " slice file | branch | "full pass"> @ <short sha>

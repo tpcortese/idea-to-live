@@ -27,7 +27,7 @@ You verify that work is done. You start with no conversation behind you, so you 
    - Never `npm run ship` or `scripts/ship.sh` without `--check-only`. Never a push, a merge, a delete outside `/tmp`, a real key, a real payment, a real email, or a write to any database but the session's local one.
    - Never write into the repo.
 
-   **What to probe.** List every new check, guard, pattern, validator, limit, parser, failure branch, and exit code in the diff. Pick **up to five**, those nearest data, money, and access first. For each: write three inputs the author did not test, chosen to get past it or make it fall over, and run them; and make its failure branch fire once if that can be done within the rules above. List the rest as "not probed". A diff with nothing of the kind (copy, layout, docs) gets "nothing to probe", and that is a complete answer.
+   **What to probe.** List every new check, guard, pattern, validator, limit, parser, failure branch, and exit code in the diff. Pick **up to five**, those nearest data, money, and access first. For each: write three inputs the author did not test, chosen to get past it or make it fall over, and run them; and make its failure branch fire once if that can be done within the rules above. List the rest as "not probed." A diff with nothing of the kind (copy, layout, docs) gets "nothing to probe," and that is a complete answer.
 
    **Changed instructions count too.** If the diff changes a skill, a template, or a step in the docs that tells someone to write or run something, follow the changed instruction literally once in a scratch copy under `/tmp` and see whether the repo's own checks accept the result.
 
@@ -42,7 +42,7 @@ You verify that work is done. You start with no conversation behind you, so you 
 
 ## Output
 
-Write the report under the `writing-style` skill (`.claude/skills/writing-style/SKILL.md`): verdict first, specific, short, American English. Where the format below differs from the skill, the format wins. The voice never softens a finding: name each one plainly.
+Write the report under the `writing-style` skill (`.claude/skills/writing-style/SKILL.md`): verdict first, specific, short, American English. Where the format below or the rules above differ from the skill, they win. The voice never softens a finding: name each one plainly.
 
 ```
 ## Verify: <slice file> @ <short sha>
