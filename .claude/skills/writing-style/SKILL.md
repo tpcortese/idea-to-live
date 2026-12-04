@@ -56,7 +56,7 @@ Facts
 
 ### Commit messages
 
-`npm run ship` takes the pull request's title from the subject of the branch's last commit, so every subject must make sense to someone reading only that line. Two cases put a different line there: a merge from `main`, which `npm run ship` makes itself when `main` has moved, and the commit that records a security review. Word the record commit so it still says what shipped: "Record security review: let people delete a saved search."
+`npm run ship` takes the pull request's title from the subject of the oldest commit not yet on `main`, skipping merges, so the first commit of each ship names the work: "Let people delete a saved search." Every subject should still make sense to someone reading only that line.
 
 - **Subject:** imperative mood ("Add," "Fix," "Remove"), sentence case, no closing period, 60 characters or fewer. It says what changes, in words the owner would use: "Let people delete a saved search," not "Update SearchList.tsx."
 - **Body,** after one blank line, when the why is not obvious: why the change was made, what it leaves out, anything a later reader would trip on. Wrap at about 72 characters. Not a list of files; the diff has that.

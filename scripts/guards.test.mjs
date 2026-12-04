@@ -415,6 +415,76 @@ test("security record: naming a commit that is already on main does not count", 
   r.done();
 });
 
+// ---- ship: the pull request's title ----------------------------------------
+
+function title(r, base = "origin/main") {
+  return spawnSync("bash", [join(repo, "scripts", "pr-title.sh"), base], { cwd: r.dir, encoding: "utf8" });
+}
+test("pr title: the oldest commit of the branch, not the newest", () => {
+  const r = branchRepo();
+  r.git("commit", "-q", "--allow-empty", "-m", "Let people delete a saved search");
+  r.git("commit", "-q", "--allow-empty", "-m", "Fix the verifier's findings");
+  assert.equal(title(r).stdout, "Let people delete a saved search\n");
+  r.done();
+});
+test("pr title: a merge from main and a review record never become the title", () => {
+  const r = branchRepo();
+  const sha = r.write("app/api/notes/route.ts", "export const GET = withUser(async () => new Response());\n");
+  // Another session ships to main. (Built with commit-tree: checking out main
+  // here would delete the bare remote, which the branch's commits track.)
+  const other = r.git("commit-tree", "origin/main^{tree}", "-p", "origin/main", "-m", "Another session's work on main").trim();
+  r.git("push", "-q", "origin", `${other}:refs/heads/main`);
+  r.git("fetch", "-q", "origin", "main");
+  r.git("merge", "-q", "--no-edit", "origin/main");
+  r.record(sha);
+  const r2 = title(r);
+  assert.equal(r2.status, 0);
+  assert.equal(r2.stdout, "app/api/notes/route.ts\n");
+  r.done();
+});
+test("pr title: commits already on main are not this branch's work", () => {
+  const r = branchRepo();
+  r.git("commit", "-q", "--allow-empty", "-m", "Shipped earlier");
+  r.git("push", "-q", "origin", "claude/work:main");
+  r.git("fetch", "-q", "origin", "main");
+  r.git("commit", "-q", "--allow-empty", "-m", "The new work");
+  assert.equal(title(r).stdout, "The new work\n");
+  r.done();
+});
+test("pr title: awkward subjects come through whole, and only the subject", () => {
+  const r = branchRepo();
+  r.git("commit", "-q", "--allow-empty", "-m", "--force \"quoted\" $HOME `x` ünïcode", "-m", "A body line that must not appear");
+  r.git("commit", "-q", "--allow-empty", "-m", "Later");
+  assert.equal(title(r).stdout, "--force \"quoted\" $HOME `x` ünïcode\n");
+  r.done();
+});
+test("pr title: a commit with an empty subject is skipped, not a reason to fall back", () => {
+  const r = branchRepo();
+  r.git("commit", "-q", "--allow-empty", "--allow-empty-message", "-m", "");
+  r.git("commit", "-q", "--allow-empty", "-m", "The real work");
+  r.git("commit", "-q", "--allow-empty", "-m", "Record the security review");
+  assert.equal(title(r).stdout, "The real work\n");
+  r.done();
+});
+test("pr title: a branch with no work of its own falls back to its newest subject", () => {
+  const r = branchRepo();
+  const r2 = title(r);
+  assert.equal(r2.status, 0);
+  assert.equal(r2.stdout, "base\n");
+  r.done();
+});
+test("pr title: a base that does not exist is refused, not guessed", () => {
+  const r = branchRepo();
+  r.git("commit", "-q", "--allow-empty", "-m", "Work");
+  for (const base of ["origin/nope", "--all", "HEAD~99"]) {
+    const r2 = title(r, base);
+    assert.equal(r2.status, 1, JSON.stringify(base));
+    assert.equal(r2.stdout, "");
+    assert.match(r2.stderr, /pr-title: no commit named/);
+  }
+  r.done();
+});
+
 test("guard-bash: the project's own absolute path counts as the project", () => {
   const dir = project({});
   const r = spawnSync("node", [join(repo, ".claude", "hooks", "guard-bash.mjs")], {
