@@ -43,6 +43,6 @@ Then say back what you heard in two sentences, and propose. Do not offer a menu 
 
 ## After the design slice
 
-Before styling anything: read `docs/design.md`, and name in the slice file which tokens and kit components the change uses. A new element is one of the kit's, or the slice says why it is new. Favicon, share image and any logo come from the same tokens, so they stay in step.
+Before styling anything: read `docs/design.md`, and name in the slice file which tokens and kit components the change uses. A new element is one of the kit's, or the slice says why it is new. Favicon, share image, and any logo come from the same tokens, so they stay in step.
 
 When the owner asks for a change to the look, change the system (`globals.css`, then `docs/design.md`), not the one screen they were looking at.
