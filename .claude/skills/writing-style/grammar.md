@@ -55,7 +55,7 @@ Spelling
 - One l before a suffix: canceled, labeled, modeling, traveled.
 - Other American forms: program, catalog, gray, check (not cheque), judgment, acknowledgment, enroll, fulfill, aluminum. <!-- spelling-ok: names the British form to rule it out -->
 - CSS and code keep their own spellings (`color`, a library's `colour` option); this rule is for prose.
-- `npm run check` flags common British spellings in the app, the docs, and the instructions. Code in backticks is skipped. For a proper name, a quotation, or another library's spelling, put `spelling-ok` on that line (`<!-- spelling-ok -->` in Markdown, `// spelling-ok` in code); never use it to silence a real slip.
+- `npm run check` flags common British spellings in the app, the docs, and the instructions. It skips code in backticks and fences. For a proper name, a quotation, or another library's spelling, put the marker on that line: `<!-- spelling-ok -->` in Markdown, `// spelling-ok` in code, and `{/* spelling-ok */}` in JSX text, where a plain comment would show on the page. Never use it to silence a real slip.
 
 Punctuation and form
 
@@ -77,7 +77,8 @@ Vocabulary
 
 The app's date format is the owner's choice. Until they make one, use the default.
 
-- **The default.** `Intl.DateTimeFormat("en-US", { dateStyle: "long" })`: "December 4, 2026." Where space is tight (a table cell, a card), `{ dateStyle: "medium" }`: "Dec 4, 2026." Intl writes the short month without a period, and on screen that is fine.
+- **The default.** `Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone })`: "December 4, 2026." Where space is tight (a table cell, a card), `{ dateStyle: "medium", timeZone }`: "Dec 4, 2026." Intl writes the short month without a period, and on screen that is fine.
+- **Always name the time zone,** or the server and each visitor's browser can show different days. A date with no time (a deadline, a birthday) is stored as `YYYY-MM-DD` and shown with `timeZone: "UTC"`, so it never moves. A moment (when something was posted) is shown in the app's time zone: the owner's own, until they choose another.
 - **When to ask.** The first slice that shows a date, if `docs/design.md` has no *Dates* line yet. Ask one question and offer the default: "Dates will read 'December 4, 2026.' Keep that, or would you like another form, such as '4 December 2026' or '2026-12-04'?"
-- **Where the choice lives.** Record it on a *Dates* line in `docs/design.md`, with the Intl locale and options that produce it. Put those options in one formatting helper in `lib/`, so every screen uses it and a later change is one line.
+- **Where the choice lives.** Record it on a *Dates* line in `docs/design.md`, with the Intl locale, the options, and the app's time zone. Put those options in one formatting helper in `lib/`, so every screen uses it and a later change is one line.
 - **Once chosen, it wins** over the default here, on every public page and email. Prose to the owner and in the repo keeps the American form above.

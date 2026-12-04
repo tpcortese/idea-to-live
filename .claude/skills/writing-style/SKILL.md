@@ -76,7 +76,7 @@ The words strangers read: pages, headings, buttons, form labels, empty and error
 - Sentence case for headings, buttons, and labels: "Save changes," not "Save Changes."
 - A button says what it does: "Send invite," not "Submit" or "OK."
 - Error and empty states follow `ui-standards`: what happened and what to do next, in the app's words.
-- Dates follow the app's date format: the default below, until the owner picks another (see *Dates on the site* in `grammar.md`). Never a form that reads two ways, like 4/12.
+- Dates follow the app's date format: the default in `grammar.md` (*Dates on the site*), until the owner picks another. Never a form that reads two ways, like 4/12.
 - Page titles and descriptions follow the limits in `seo-geo`.
 - None of the "Never" list, especially inflated words; marketing copy is where they creep in.
 

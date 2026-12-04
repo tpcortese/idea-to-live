@@ -8,7 +8,7 @@
 // quotation, or another library's spelling, never to silence a real slip.
 // Why: the writing-style skill asks for American English, and advice can be
 // forgotten; a check cannot.
-import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, lstatSync, existsSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const root = process.cwd();
@@ -23,7 +23,7 @@ const BRITISH = new RegExp(
       // -our
       "(?:colo|behavio|favo|hono|labo|neighbo|flavo|humo|rumo|harbo|endeavo|savo|armo|odo)ur\\w*",
       // -ise (stems listed one by one: "rise", "wise", "premise" and the like are fine)
-      "(?:organi|reali|recogni|prioriti|optimi|customi|apologi|authori|categori|summari|minimi|maximi|utili|standardi|finali|initiali|normali|personali|visuali|memori|emphasi|critici|saniti)s(?:e|es|ed|ing|ation|ations|er|ers)",
+      "(?:organi|reali|recogni|prioriti|optimi|customi|apologi|authori|categori|summari|minimi|maximi|utili|standardi|finali|initiali|normali|personali|visuali|memori|emphasi|critici|saniti|speciali|characteri|synchroni|seriali|locali|capitali|stabili|moderni|moneti|digiti|centrali|generali|harmoni|itemi|mobili|neutrali|penali|publici|randomi|sympathi|tokeni|vapori)s(?:e|es|ed|ing|ation|ations|er|ers)",
       "analys(?:e|ed|ing)",
       "paralys(?:e|ed|ing)",
       // -re
@@ -42,6 +42,11 @@ const BRITISH = new RegExp(
       "acknowledgements?",
       "enrolments?",
       "fulfil(?:s|ment)?",
+      "enrols?",
+      "skilful(?:ly)?",
+      "wilful(?:ly)?",
+      "instalments?",
+      "focuss(?:ed|ing|es)",
       "aluminium",
       "whilst",
       "amongst",
@@ -60,11 +65,14 @@ const BRITISH = new RegExp(
   "gi",
 );
 
+// Symlinks are not followed: a link can loop, dangle, or lead out of the repo.
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
     if (SKIP_DIRS.has(name)) continue;
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) yield* walk(p);
+    const st = lstatSync(p);
+    if (st.isSymbolicLink()) continue;
+    if (st.isDirectory()) yield* walk(p);
     else if (/\.(md|mdx|tsx?|jsx?|mjs)$/.test(name) && !/\.test\.[cm]?[tj]sx?$/.test(name)) yield p;
   }
 }
@@ -76,18 +84,51 @@ function files() {
   return out;
 }
 
+// The lines of a Markdown file that sit inside a code fence. A fence closes
+// only on the same character, at least as long as the one that opened it, so
+// a ``` line inside a ```` block does not end it. A fence never closed hides
+// nothing: its lines count as prose.
+function fencedLines(lines) {
+  const fenced = new Set();
+  let open = null;
+  let body = [];
+  lines.forEach((line, i) => {
+    const m = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (!open) {
+      if (m) {
+        open = m[1];
+        body = [i];
+      }
+    } else if (m && m[1][0] === open[0] && m[1].length >= open.length && line.trim() === m[1]) {
+      for (const j of [...body, i]) fenced.add(j);
+      open = null;
+    } else body.push(i);
+  });
+  return fenced;
+}
+
+// The marker counts only as a word of its own, outside code spans.
+const MARKER_RE = new RegExp(`(^|[^\\w-])${MARKER}(?![\\w-])`);
+// A code span is a run of backticks closed by a run of the same length.
+const CODE_SPAN = /(`+)[^`][\s\S]*?\1(?!`)/g;
+
 const findings = [];
 for (const file of files()) {
   const rel = relative(root, file);
   const markdown = /\.mdx?$/.test(file);
-  const lines = readFileSync(file, "utf8").split("\n");
-  // Code fences pair up. A fence never closed hides nothing: it is ignored.
-  const fences = markdown ? lines.flatMap((l, i) => (/^\s*(```|~~~)/.test(l) ? [i] : [])) : [];
-  if (fences.length % 2) fences.pop();
-  const inFence = (i) => fences.some((f, k) => k % 2 === 0 && i >= f && i <= fences[k + 1]);
+  let source;
+  try {
+    source = readFileSync(file, "utf8");
+  } catch (e) {
+    console.error(`spelling: cannot read ${rel} (${e.code}). Fix its permissions, or move it out of the scanned folders.`);
+    process.exit(1);
+  }
+  const lines = source.split("\n");
+  const fenced = markdown ? fencedLines(lines) : new Set();
   lines.forEach((line, i) => {
-    if (inFence(i) || line.includes(MARKER)) return;
-    const text = markdown ? line.replace(/`[^`]*`/g, " ") : line;
+    if (fenced.has(i)) return;
+    const text = markdown ? line.replace(CODE_SPAN, " ") : line;
+    if (MARKER_RE.test(text)) return;
     for (const m of text.matchAll(BRITISH)) findings.push(`${rel}:${i + 1}  ${m[0]}`);
   });
 }
