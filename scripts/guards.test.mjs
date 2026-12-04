@@ -458,6 +458,14 @@ test("pr title: awkward subjects come through whole, and only the subject", () =
   assert.equal(title(r).stdout, "--force \"quoted\" $HOME `x` ünïcode\n");
   r.done();
 });
+test("pr title: a commit with an empty subject is skipped, not a reason to fall back", () => {
+  const r = branchRepo();
+  r.git("commit", "-q", "--allow-empty", "--allow-empty-message", "-m", "");
+  r.git("commit", "-q", "--allow-empty", "-m", "The real work");
+  r.git("commit", "-q", "--allow-empty", "-m", "Record the security review");
+  assert.equal(title(r).stdout, "The real work\n");
+  r.done();
+});
 test("pr title: a branch with no work of its own falls back to its newest subject", () => {
   const r = branchRepo();
   const r2 = title(r);

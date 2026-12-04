@@ -11,8 +11,10 @@ if ! git rev-parse -q --verify "$base^{commit}" >/dev/null; then
   echo "pr-title: no commit named $base. Fetch it first." >&2
   exit 1
 fi
-# sed, not head: head would close the pipe early, and pipefail would stop on it.
-title=$(git log --no-merges --reverse --format=%s "$base..HEAD" | sed -n 1p)
-# A branch with no work of its own: fall back to its newest subject.
-[ -n "$title" ] || title=$(git log -1 --format=%s)
+# The first subject that is not empty. sed, not head: head would close the pipe
+# early, and pipefail would stop on it. --no-show-signature keeps a user's git
+# config from printing signature lines into the title.
+title=$(git log --no-show-signature --no-merges --reverse --format=%s "$base..HEAD" | sed -n '/./{p;q}')
+# A branch with no titled work of its own: fall back to its newest subject.
+[ -n "$title" ] || title=$(git log --no-show-signature -1 --format=%s)
 printf '%s\n' "$title"
