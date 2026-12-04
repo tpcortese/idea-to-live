@@ -87,7 +87,7 @@ The words strangers read: pages, headings, buttons, form labels, empty and error
 
 ## What keeps its own form
 
-These are copied exactly, never "corrected": code, commands, file paths, identifiers, URLs, API fields, log and error output, quoted words, the names of people, products, and places, and the formats the kit's templates set (the `YYYY-MM-DD` dates in a slice's *Review history* and in the `Date:` lines of slice, vision, and lesson files). Where another skill sets a more specific rule (`ui-standards` for errors, `seo-geo` for lengths), that rule wins; this skill decides the rest.
+These are copied exactly, never "corrected": code, commands, file paths, identifiers, URLs, API fields, log and error output, quoted words, the names of people, products, and places, and the formats the kit's templates set (the `YYYY-MM-DD` dates in a slice's *Review history* and wherever the kit's templates and `docs/` files already write a date that way: `Date:` lines, lesson headings, and the *Shipped* table). Where another skill sets a more specific rule (`ui-standards` for errors, `seo-geo` for lengths), that rule wins; this skill decides the rest.
 
 ## Self-check before it goes out
 

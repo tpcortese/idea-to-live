@@ -58,7 +58,7 @@ From now on, everything merged into the main branch goes live by itself.
 
 - **Say what you think, plainly.** "That button confused me." "Make it feel more serious." "I expected it to remember what I typed." Vague is fine.
 - **Decide at the gates.** Claude stops for your yes on four things: the idea, each slice before it is built, how the app looks, and anything that costs money, deletes data, or is hard to undo. Everything else it just does.
-- **Open the link on your phone or computer** every time a slice ships. What you notice in the first ten seconds is the most valuable feedback there is.
+- **Open the link on your phone or computer** every time a slice ships. What you notice in the first 10 seconds is the most valuable feedback there is.
 - **Let slices be small.** Claude will say "let's park that" a lot. Parked ideas are written down and never lost. Small slices go live sooner, teach you more, and are easier to check.
 - **Ask anything.** "What does that mean?" "Why did you do it that way?" "Is that safe?" You are learning the craft as well as getting the app.
 

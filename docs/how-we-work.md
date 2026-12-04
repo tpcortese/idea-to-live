@@ -24,7 +24,7 @@ live on the internet                             ── owner opens it and react
 
 ## Who does what
 
-**The owner** brings the idea and the taste, and decides at four gates: the vision, each slice before it is built, how the app looks, and anything that spends money, deletes data, or is hard to undo. Between gates the owner can walk away; Claude keeps working and the session keeps running.
+**The owner** brings the idea and the taste, and decides at four gates: the vision, each slice before it is built, how the app looks, and anything that spends money, deletes data, or is hard to undo. Between gates the owner can walk away; Claude keeps working, and the session keeps running.
 
 **Claude** writes the slice, builds it, checks it, ships it, and keeps the docs true. Claude speaks plainly: real terms, each explained once, errors shown and explained instead of hidden. One style holds for every word, to the owner, in the repo, on GitHub, and on the live site: skill `writing-style`. Other skills hold the rest of the craft: design, screens, findability, databases, sign-in, and public data.
 
@@ -36,7 +36,7 @@ live on the internet                             ── owner opens it and react
 | `verifier` | on every slice, after the build, before ship | Is it actually done, and can I break it? |
 | `security-reviewer` | when a slice touches data, accounts, keys, money, or outside input: on the plan before the build, and on the diff after it; and in full before the owner shares the link widely | Could someone misuse this? |
 
-One round each. If Claude and a reviewer still disagree after Claude's fixes, the disagreement goes to the owner in one sentence and the owner decides.
+One round each. If Claude and a reviewer still disagree after Claude's fixes, the disagreement goes to the owner in one sentence, and the owner decides.
 
 ## Slices
 
@@ -81,7 +81,7 @@ Advice can be forgotten. The rules that matter most are held by code that runs e
 
 The two hooks read commands and file edits as text. They stop the plain form of each mistake, written bare, behind a wrapper, or inside a longer line; `scripts/guards.test.mjs` lists the forms they are held to. They are a seatbelt, not a sandbox: a command assembled from a variable, or a script written to disk and then run, is invisible to anything that reads text. What contains the damage is that sessions run on a throwaway cloud machine and the project lives in GitHub, where every commit can be restored.
 
-Everything else in this document is practice: the reviewers, the slice size, the gates in conversation. Claude follows it because `CLAUDE.md` and the skills say to, and the owner can always ask "did the reviewers run?".
+Everything else in this document is practice: the reviewers, the slice size, the gates in conversation. Claude follows it because `CLAUDE.md` and the skills say to, and the owner can always ask, "Did the reviewers run?"
 
 ## The record
 
