@@ -88,7 +88,7 @@ bash scripts/template-docs.sh
 
 git push -u origin "$branch"
 
-title=$(git log -1 --format=%s)
+title=$(bash scripts/pr-title.sh origin/main)
 number=$(gh api "repos/$slug/pulls?head=${slug%%/*}:$branch&base=main&state=open" --jq '.[0].number // empty')
 if [ -z "$number" ]; then
   number=$(gh api "repos/$slug/pulls" -f title="$title" -f head="$branch" -f base=main \
