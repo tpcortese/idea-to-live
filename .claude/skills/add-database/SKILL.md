@@ -1,6 +1,6 @@
 ---
 name: add-database
-description: Add Neon Postgres when the app first needs to remember something across visits or between people, and make every later schema change safely. Use for the database slice, and before adding or altering a table, column or index.
+description: Add Neon Postgres when the app first needs to remember something across visits or between people, and make every later schema change safely. Use for the database slice, and before adding or altering a table, column, or index.
 ---
 
 # Add a database (Neon Postgres)

@@ -1,6 +1,6 @@
 ---
 name: ui-standards
-description: The standards every screen keeps, whatever it looks like. Load when writing a slice that shows anything to a person (the standards become its checks), while building any page, form or component, and when reviewing one.
+description: The standards every screen keeps, whatever it looks like. Load when writing a slice that shows anything to a person (the standards become its checks), while building any page, form, or component, and when reviewing one.
 ---
 
 # UI standards

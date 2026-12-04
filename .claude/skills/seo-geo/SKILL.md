@@ -13,7 +13,7 @@ For a page that should be found, two readers matter now: a search crawler, and a
 
 - A specific `title` (under 60 characters) and `description` (under 160) through Next's `metadata`. Not the app's name on every page.
 - One `h1` that says what the page is. Headings in order.
-- **The facts are in server-rendered text.** What it is, who it is for, what it costs, how to start: as sentences in the HTML, not only in an image, a carousel or something loaded after the page. View the page source to check, or `curl` it.
+- **The facts are in server-rendered text.** What it is, who it is for, what it costs, how to start: as sentences in the HTML, not only in an image, a carousel, or something loaded after the page. View the page source to check, or `curl` it.
 - A canonical URL.
 - A share image and Open Graph tags, so the link looks intentional when pasted into a message. Built from the design tokens.
 - Alt text on images that inform.
@@ -36,7 +36,7 @@ For a page that should be found, two readers matter now: a search crawler, and a
 
 ## Never
 
-- Invent a fact, a number, a testimonial or a review to fill a page. If a fact is missing, ask the owner.
+- Invent a fact, a number, a testimonial, or a review to fill a page. If a fact is missing, ask the owner.
 - Write text for crawlers that people cannot see.
 - Put a page that holds anyone's data in the sitemap.
 

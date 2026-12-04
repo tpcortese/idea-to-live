@@ -1,6 +1,6 @@
 ---
 name: vision
-description: Run the opening conversation for a new project, from a raw idea to a signed-off vision, a one-page architecture and a map of the first slices. Use when the owner says "let's begin", when there is no docs/vision.md, or when the owner says they want to rethink the idea.
+description: Run the opening conversation for a new project, from a raw idea to a signed-off vision, a one-page architecture, and a map of the first slices. Use when the owner says "let's begin", when there is no docs/vision.md, or when the owner says they want to rethink the idea.
 ---
 
 # Vision: from an idea to a first slice worth building
@@ -10,7 +10,7 @@ One conversation, run once, about 20 to 30 minutes of the owner's attention. It 
 ## 0. Before the conversation (two minutes)
 
 1. **Say hello in three sentences.** What is about to happen (a short conversation, then a first small piece live today), that they can ask anything at any time in plain words, and that they should interrupt you whenever you are wrong.
-2. **Find the live address.** It must be the project's **production domain** (in Vercel: the project, then **Domains**), not the address of one deployment; a deployment address has a random string in it and asks for a login. If you have Vercel tools in this session, list the owner's projects, find the one for this repo and read its production domain. Otherwise ask them to paste it. Write it to the `Live:` line of `docs/status.md`.
+2. **Find the live address.** It must be the project's **production domain** (in Vercel: the project, then **Domains**), not the address of one deployment; a deployment address has a random string in it and asks for a login. If you have Vercel tools in this session, list the owner's projects, find the one for this repo, and read its production domain. Otherwise ask them to paste it. Write it to the `Live:` line of `docs/status.md`.
 3. **Check you can confirm a deploy.** If you have Vercel tools, you can: that is how you will confirm every ship, and nothing more is needed. If you do not, run `npm run ship -- --check-only` (it answers within a minute). If it says the session cannot reach the site, tell the owner once, plainly: you can still build and ship, but to confirm each deploy yourself you need the Vercel connector turned on (README, step 3), or the site's domain added to this cloud environment's allowed domains (the caret beside the session title, then **Edit cloud environment**, then **Network access**). Let them choose; do not block on it. If the click path has moved, read https://code.claude.com/docs/en/cloud-environments and give them the current one.
 
 Do not scaffold, rename or restyle anything yet.

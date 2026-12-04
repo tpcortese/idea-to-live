@@ -13,7 +13,7 @@ The owner approves what gets built. They are not an engineer and cannot judge ho
 
 1. **Size the ask.** Answer the four questions under *Size* in the template, in the file, before anything else:
    - One slice or several? If it cannot be shown to a person in one sitting, split it and say how.
-   - Does it touch data, accounts, keys, money or outside input? If yes, the `security-reviewer` reads the plan before the build and the diff after it.
+   - Does it touch data, accounts, keys, money, or outside input? If yes, the `security-reviewer` reads the plan before the build and the diff after it.
    - What must the owner decide first? Ask that now, one question, as a choice with your recommendation.
    - What is missing from the ask? Never fill a gap silently; state your assumption so they can correct it.
 2. **Check whether it needs something new.**
@@ -26,7 +26,7 @@ The owner approves what gets built. They are not an engineer and cannot judge ho
 3. **Write the ask.** One sentence for what a person can do. A handful of checks that prove it, specific enough to run, including the unhappy paths that matter. What it leaves out, and add those to the parking lot in `docs/status.md`. Load `ui-standards` when the slice shows anything to a person, and `seo-geo` when it adds a page a stranger could land on; their requirements go in as checks, not as an afterthought.
 4. **Write the plan, in plan mode.** Enter plan mode, so you read before you edit. Read the code the slice touches, then write *How it will be built*: the files, the order, and which check proves each step. Write it so a session with no conversation behind it could build from it. There is no separate plan document.
 5. **One contrarian read, of the ask and the plan together.** Invoke `contrarian-reviewer`: "Read docs/slices/NN-name.md and report." Take what is right. Say why for what is not. Record the verdict and what changed under *Review history*. One round. If you still disagree, put it to the owner in one sentence.
-6. **On a risky slice, one security read of the plan.** If *Size* said yes to data, accounts, keys, money or outside input, invoke `security-reviewer` on the slice file before building: "Read the plan in docs/slices/NN-name.md and report what would make it unsafe to build as written." A bad plan is cheapest to fix here. Record it.
+6. **On a risky slice, one security read of the plan.** If *Size* said yes to data, accounts, keys, money, or outside input, invoke `security-reviewer` on the slice file before building: "Read the plan in docs/slices/NN-name.md and report what would make it unsafe to build as written." A bad plan is cheapest to fix here. Record it.
 7. **Get the yes.** Show the owner the one sentence, the checks in plain words, what is left out, and anything a reviewer raised that is theirs to decide. For slice 1 and for small follow-ups this is one line: "Plan's ready. Build it?" Set `Status: ready`, then `building` when you start.
 
 ## While building

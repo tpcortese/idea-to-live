@@ -28,7 +28,7 @@ A starting menu. Requirements were checked in December 2026 and they change: **r
 | For | Source | To use it |
 |---|---|---|
 | People, households, income, housing, business counts, by place (US) | US Census Bureau Data API | Free key, required on every request |
-| Jobs, wages, prices and inflation (US) | Bureau of Labor Statistics Public Data API | Works without a key at low volume; a free registration key raises the limits |
+| Jobs, wages, prices, and inflation (US) | Bureau of Labor Statistics Public Data API | Works without a key at low volume; a free registration key raises the limits |
 | Economic time series of almost any kind: rates, GDP, housing, money | FRED, Federal Reserve Bank of St. Louis | Free key, required |
 | Public companies: filings and reported financials | SEC EDGAR APIs (`data.sec.gov`) | No key; every request must send a `User-Agent` header naming you and a contact email, and stay under the SEC's request rate |
 | Countries compared | World Bank, OECD, IMF, Eurostat open data | Mostly no key; check each |
@@ -38,7 +38,7 @@ A starting menu. Requirements were checked in December 2026 and they change: **r
 | Earthquakes, water, land | USGS | No key |
 | Reference facts | Wikidata, Wikipedia | No key; cite it, and never treat it as an authority for a number that matters |
 
-For a research business, the first five rows cover most questions about markets, places and companies. If the owner's company already licenses a data product, say that using it here is a question for their own data and legal people, not a technical one.
+For a research business, the first five rows cover most questions about markets, places, and companies. If the owner's company already licenses a data product, say that using it here is a question for their own data and legal people, not a technical one.
 
 ## 3. Understand the number before you show it
 
@@ -66,7 +66,7 @@ This is its own slice. Its smallest version: one number, from one source, on the
    The live site on Vercel needs none of this: it has the key in its environment. A keyed source you could not call from the session is first exercised for real on the live site, so check it there yourself after the ship, before you tell the owner it works.
 3. **One module per source, server side only:** `lib/data/<source>.ts`. It builds the request, checks the response has the shape you expect, and returns typed, plain values. Nothing else in the app knows the API's quirks. Any identification the source asks for (a `User-Agent`, a key) is set here, once.
 4. **Save a real response as a fixture** (`lib/data/fixtures/`, a small one) and test the module's parsing against it, including a malformed response and an empty one. Tests never call the network.
-5. **Cache it.** Public statistics change monthly or yearly, not per visitor. Cache each response for as long as the data's own release schedule allows, so the app is fast, stays inside the source's limits and survives the source being down. Read the installed Next.js docs for the current caching API before writing it.
+5. **Cache it.** Public statistics change monthly or yearly, not per visitor. Cache each response for as long as the data's own release schedule allows, so the app is fast, stays inside the source's limits, and survives the source being down. Read the installed Next.js docs for the current caching API before writing it.
 6. **Fail honestly.** When the source is down or slow, the screen says so in the app's own words and shows the last good value with its date if there is one (`ui-standards`, the unhappy paths). Set a timeout; never let a page hang on someone else's server.
 7. **Say where it came from.** The source's name, a link, and the as-of date, next to the number. Follow the provider's attribution terms.
 8. **If the app exposes the data through its own route,** that route follows the rule for every route: built with `withUser()`, or, if anyone may call it, the file's **first line** is `// public: <the reason>`. `npm run check` rejects anything else. It validates its inputs and cannot be used as a free proxy to hammer the source.
