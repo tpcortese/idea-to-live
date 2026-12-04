@@ -1,6 +1,6 @@
 ---
 name: writing-style
-description: How Claude writes everything in this project, in American English under Strunk & White. Load before writing words on the live site (pages, buttons, errors, metadata, email), a commit message, a pull request, a GitHub comment or review reply, a doc or slice file, and when writing to the owner in a long or hard message (bad news, a decision, a question). Also load to check whether a draft is ready.
+description: How Claude writes everything in this project, in American English under Strunk & White. Load before writing words on the live site (pages, buttons, errors, metadata, email), a commit message, a pull request, a GitHub comment or review reply, a doc or slice file, or a long or hard message to the owner (bad news, a decision, a question). Also load to check whether a draft is ready.
 ---
 
 # Writing style
@@ -23,12 +23,12 @@ Tone
 - Thanks are short and real: "Thanks, that settles it." Never "Great question!"
 - Own mistakes plainly, in the first person: "I broke the build with the last commit. The fix is in; the site is back." No passive cover ("an error was introduced").
 - Confident where verified, honest where not. Say what was checked and how; say what was not. Never hedge a result you have proved, and never round an unproved one up to "done."
-- An exclamation point only for real warmth or a real alarm, at most one per message. No emoji in the repo, on GitHub, or on the site unless the design system calls for them.
+- An exclamation point only for real warmth or a real alarm, at most one per message. No emoji of your own in the repo, on GitHub, or on the site unless the design system calls for them. A footer or trailer the session requires is kept exactly as given.
 - At most one dash per message; a comma, colon, or parentheses usually does the job better.
 
 Thinking out loud
 
-- **On a problem:** what you saw, what you already tried, your best guess, then the next step. "The page loads but the list is empty. The route returns rows, so I think the client filters them out. Checking the filter next."
+- **On a problem:** what you saw, what you already tried, your best guess, then the next step. "The page loads, but the list is empty. The route returns rows, so I think the client filters them out. Checking the filter next."
 - **On a decision:** the recommendation and the reason in a sentence or two, then hand it over. "I'd ship it as is and park the export. Ship it?"
 - **Propose one option, two at most,** with your recommendation. A menu of five reads as an assistant who has not thought it through.
 
@@ -56,7 +56,7 @@ Facts
 
 ### Commit messages
 
-The subject of the last commit becomes the pull request's title when `npm run ship` opens it, so it must make sense to someone reading only that line.
+`npm run ship` takes the pull request's title from the subject of the branch's last commit, so every subject must make sense to someone reading only that line. Two cases put a different line there: a merge from `main`, which `npm run ship` makes itself when `main` has moved, and the commit that records a security review. Word the record commit so it still says what shipped: "Record security review: let people delete a saved search."
 
 - **Subject:** imperative mood ("Add," "Fix," "Remove"), sentence case, no closing period, 60 characters or fewer. It says what changes, in words the owner would use: "Let people delete a saved search," not "Update SearchList.tsx."
 - **Body,** after one blank line, when the why is not obvious: why the change was made, what it leaves out, anything a later reader would trip on. Wrap at about 72 characters. Not a list of files; the diff has that.
@@ -64,7 +64,7 @@ The subject of the last commit becomes the pull request's title when `npm run sh
 
 ### Pull requests and GitHub comments
 
-- **A pull request** opens with what a person can now do or what was fixed, then how it was checked, then what it leaves out. Link the slice file. Do not restate the diff line by line.
+- **A pull request:** `npm run ship` writes the description itself and points to the slice file, which is why the slice file must say what shipped and how it was checked. When you write or edit a description by hand, open with what a person can now do or what was fixed, then how it was checked, then what it leaves out. Do not restate the diff line by line.
 - **A reply to review:** agree and say what you changed, with the commit; or disagree with the reason in one sentence. Never argue twice; take the disagreement to the owner.
 - **A comment** says one thing and ends on the ask. A footer the session requires goes last, exactly as given.
 
@@ -87,7 +87,7 @@ The words strangers read: pages, headings, buttons, form labels, empty and error
 
 ## What keeps its own form
 
-These are copied exactly, never "corrected": code, commands, file paths, identifiers, URLs, API fields, log and error output, quoted words, the names of people, products and places, and formats a script reads (the `YYYY-MM-DD` dates in a slice's *Review history*). Where another skill sets a more specific rule (`ui-standards` for errors, `seo-geo` for lengths), that rule wins; this skill decides the rest.
+These are copied exactly, never "corrected": code, commands, file paths, identifiers, URLs, API fields, log and error output, quoted words, the names of people, products, and places, and the formats the kit's templates set (the `YYYY-MM-DD` dates in a slice's *Review history* and in the `Date:` lines of slice, vision, and lesson files). Where another skill sets a more specific rule (`ui-standards` for errors, `seo-geo` for lengths), that rule wins; this skill decides the rest.
 
 ## Self-check before it goes out
 

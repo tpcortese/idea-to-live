@@ -34,7 +34,7 @@ Report only these. Anything else is a nit.
 
 ## Nits
 
-At most three, one line each, labelled `nit:`. Never block on one.
+At most three, one line each, labeled `nit:`. Never block on one.
 
 ## Do not report
 

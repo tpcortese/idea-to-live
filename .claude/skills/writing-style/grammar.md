@@ -1,6 +1,6 @@
 # Grammar, usage, and spelling
 
-Read this for everything written in this project. It covers mechanics: the rules from Strunk & White's *The Elements of Style*, and American English. `SKILL.md` decides how the writing sounds; this file decides whether each sentence is correct.
+Read this for everything written in this project. It covers mechanics: the rules from Strunk & White's *The Elements of Style* and American English. `SKILL.md` decides how the writing sounds; this file decides whether each sentence is correct.
 
 ## Strunk & White: usage
 
@@ -40,7 +40,7 @@ Composition
 
 Usage
 
-- "Fewer" counts and "less" measures. "Affect" is the verb and "effect" the noun. "Its" is possessive and "it's" means "it is." "Who" is a subject and "whom" an object. "That" restricts and "which," after a comma, adds.
+- "Fewer" counts; "less" measures. "Affect" is the verb; "effect" is the noun. "Its" is possessive; "it's" means "it is." "Who" is a subject; "whom" is an object. "That" restricts; "which," after a comma, adds.
 - Avoid stock qualifiers ("rather," "very," "pretty," "little," "quite") unless they carry meaning.
 - No "-wise" coinages ("performance-wise") and no nouns forced into verbs ("to action," "to calendar"). This kit's own term "the ask" is a name and stays.
 
@@ -61,10 +61,10 @@ Punctuation and form
 - Double quotation marks; single marks only for a quotation inside a quotation.
 - Periods and commas go inside closing quotation marks. Colons and semicolons go outside. A question mark or exclamation point goes inside only if it belongs to the quoted words. Code in backticks is not a quotation: punctuation stays outside the backticks.
 - Abbreviated titles take a period: Mr., Ms., Dr.
-- Dates are month first: "December 4, 2026," or "Dec 4" in a tight space. Never "4 December" or 4/12 for December 4. Machine-read dates keep `YYYY-MM-DD`.
+- Dates are month first: "December 4, 2026," or "Dec. 4" in a tight space. Never "4 December" or 4/12 for December 4. Dates in the kit's templates keep `YYYY-MM-DD`.
 - Time: "3:30 p.m.," with a time zone when the reader may be elsewhere ("3:30 p.m. ET").
 - Numbers: spell out one through nine in prose, and use digits for 10 and up. Always digits for money, percentages, measurements, versions, and anything a reader will compare.
-- Money in dollars, written "$20/month" or "$1,200." Measurements in US customary units unless the app's subject uses metric.
+- Money in dollars, written "$20/month" or "$1,200." Measurements in US customary units. When the app's audience or subject calls for another currency or metric units, that is the owner's decision; record it in `docs/design.md` and follow it.
 
 Vocabulary
 
